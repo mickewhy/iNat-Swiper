@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import axios from 'axios';
 import { useEffect, useState } from 'react';
-import { Button, Modal, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Button, Image, Modal, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import Swiper from 'react-native-deck-swiper';
 import ObservationCard from '../components/ObservationCard';
 import TaxonSearch from '../components/TaxonSearch';
@@ -9,6 +9,7 @@ import TaxonSearch from '../components/TaxonSearch';
 export default function SwiperScreen({ filters, onOpenFilters }) {
     const [observations, setObservations] = useState([]);
     const [token, setToken] = useState(null);
+    const [loading, setLoading] = useState(true);
 
     // State for the Modal and IDs
     const [modalVisible, setModalVisible] = useState(false);
@@ -31,6 +32,7 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
 
     const fetchObservations = async (apiToken) => {
         try {
+            setLoading(true);
             setObservations([]); // Clear old cards while loading
 
             // https://api.inaturalist.org/v1/observations?reviewed=false&term_id=22&term_value_id=27&quality_grade=needs_id&verifiable=any
@@ -47,6 +49,8 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
             setObservations(response.data.results);
         } catch (error) {
             console.error("Error fetching observations:", error);
+        } finally {
+            setLoading(false);
         }
     };
 
@@ -105,10 +109,34 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
         setModalVisible(false);
     };
 
-    if (observations.length === 0) {
+    if (loading) {
         return (
             <View style={styles.loadingContainer}>
                 <Text style={styles.loadingText}>Loading Observations...</Text>
+            </View>
+        );
+    }
+
+    if (observations.length === 0) {
+        return (
+            <View style={styles.container}>
+                <View style={styles.headerContainer}>
+                    <TouchableOpacity style={styles.filterButton} onPress={onOpenFilters}>
+                        <Text style={styles.filterButtonText}>⚙️ Filters</Text>
+                    </TouchableOpacity>
+                </View>
+
+                {/* EMPTY STATE CONTENT */}
+                <View style={styles.emptyContainer}>
+                    <View style={styles.emptyTextWrapper}>
+                        <Text style={styles.emptyTitle}>Sorry, that doesn't exist!</Text>
+                        <Text style={styles.emptySubtitle}>Even our dedicated search mole couldn't find anything!</Text>
+                    </View>
+                    <Image
+                        source={require('../../assets/images/404mole.png')}
+                        style={styles.emptyLogo}
+                    />
+                </View>
             </View>
         );
     }
@@ -203,5 +231,39 @@ const styles = StyleSheet.create({
     },
     swiperWrapper: {
         flex: 1, // This forces the Swiper to fill the remaining space BELOW the header
+    },
+    emptyContainer: {
+        flex: 1,
+        justifyContent: 'center',
+        alignItems: 'center',
+        paddingHorizontal: 40,
+        marginTop: -50,
+        position: 'relative',
+    },
+    emptyLogo: {
+        width: 300,
+        height: 300,
+        resizeMode: 'contain',
+        opacity: 0.45,
+        position: 'absolute',
+        bottom: '10%',
+        left: '10%',
+    },
+    emptyTextWrapper: {
+        alignItems: 'center',
+        zIndex: 1,
+    },
+    emptyTitle: {
+        color: 'white',
+        fontSize: 22,
+        fontWeight: 'bold',
+        marginBottom: 8,
+        textAlign: 'center',
+    },
+    emptySubtitle: {
+        color: '#aaa',
+        fontSize: 14,
+        textAlign: 'center',
+        lineHeight: 20,
     },
 });
