@@ -1,12 +1,12 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import axios from 'axios';
 import { useEffect, useState } from 'react';
-import { Button, Modal, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Button, Modal, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import Swiper from 'react-native-deck-swiper';
 import ObservationCard from '../components/ObservationCard';
 import TaxonSearch from '../components/TaxonSearch';
 
-export default function SwiperScreen() {
+export default function SwiperScreen({ filters, onOpenFilters }) {
     const [observations, setObservations] = useState([]);
     const [token, setToken] = useState(null);
 
@@ -17,8 +17,9 @@ export default function SwiperScreen() {
     const [comment, setComment] = useState('');
 
     useEffect(() => {
+        // If the filters prop changes, reset and fetch again
         setupApp();
-    }, []);
+    }, [filters]);
 
     const setupApp = async () => {
         const savedToken = await AsyncStorage.getItem('iNatToken');
@@ -29,12 +30,19 @@ export default function SwiperScreen() {
     };
 
     const fetchObservations = async (apiToken) => {
-        // TODO: Replace this URL with custom filter parameters later
         try {
-            // Fetching needs_id observations, pass the token in the headers.
-            const response = await axios.get('https://api.inaturalist.org/v1/observations?reviewed=false&term_id=22&term_value_id=27&quality_grade=needs_id&verifiable=any', {
-                params: { identifications: 'needs_id', per_page: 10 },
-                headers: { Authorization: apiToken }
+            setObservations([]); // Clear old cards while loading
+
+            // https://api.inaturalist.org/v1/observations?reviewed=false&term_id=22&term_value_id=27&quality_grade=needs_id&verifiable=any
+            const requestParams = { per_page: 10, ...filters };
+            const url = new URL('https://api.inaturalist.org/v1/observations');
+            Object.keys(requestParams).forEach(key => url.searchParams.append(key, requestParams[key]));
+
+            console.log("Fetching from URL:", url.toString());
+            const response = await axios.get('https://api.inaturalist.org/v1/observations', {
+                // Merge default params with whatever filters the user selected
+                params: { reviewed: false, per_page: 10, ...filters },
+                headers: { Authorization: apiToken } // Pass the token in the headers
             });
             setObservations(response.data.results);
         } catch (error) {
@@ -107,24 +115,34 @@ export default function SwiperScreen() {
 
     return (
         <View style={styles.container}>
-            <Swiper
-                cards={observations}
-                renderCard={(card) => {
-                    if (!card) return null;
-                    return (
-                        <View style={styles.cardContainer}>
-                            <ObservationCard observation={card} />
-                        </View>
-                    );
-                }}
-                onSwipedLeft={handleSwipeLeft}
-                onSwipedRight={handleSwipeRight}
-                cardIndex={0}
-                backgroundColor={'#111'}
-                stackSize={3}
-                disableBottomSwipe={true}
-                disableTopSwipe={true}
-            />
+            {/* FILTER BUTTON */}
+            <View style={styles.headerContainer}>
+                <TouchableOpacity style={styles.filterButton} onPress={onOpenFilters}>
+                    <Text style={styles.filterButtonText}>⚙️ Filters</Text>
+                </TouchableOpacity>
+            </View>
+
+            <View style={styles.swiperWrapper}>
+                <Swiper
+                    cards={observations}
+                    renderCard={(card) => {
+                        if (!card) return null;
+                        return (
+                            <View style={styles.cardContainer}>
+                                <ObservationCard observation={card} />
+                            </View>
+                        );
+                    }}
+                    onSwipedLeft={handleSwipeLeft}
+                    onSwipedRight={handleSwipeRight}
+                    cardIndex={0}
+                    backgroundColor={'#111'}
+                    stackSize={3}
+                    disableBottomSwipe={true}
+                    disableTopSwipe={true}
+                    horizontalThreshold={50}
+                />
+            </View>
 
             {/* SUGGEST ID MODAL (Appears on Swipe Right) */}
             <Modal visible={modalVisible} animationType="slide" transparent={true}>
@@ -169,5 +187,21 @@ const styles = StyleSheet.create({
     modalContent: { backgroundColor: 'white', padding: 20, borderTopLeftRadius: 20, borderTopRightRadius: 20, height: '50%' },
     modalTitle: { fontSize: 20, fontWeight: 'bold', marginBottom: 15 },
     input: { borderWidth: 1, borderColor: '#ccc', padding: 12, borderRadius: 8, marginBottom: 20, backgroundColor: '#f9f9f9' },
-    modalButtons: { flexDirection: 'row', justifyContent: 'space-between' }
+    modalButtons: { flexDirection: 'row', justifyContent: 'space-between' },
+    filterButton: {
+        backgroundColor: 'rgba(255,255,255,0.2)',
+        paddingHorizontal: 15,
+        paddingVertical: 8,
+        borderRadius: 20
+    },
+    filterButtonText: { color: 'white', fontWeight: 'bold' },
+    headerContainer: {
+        paddingTop: 50,
+        paddingHorizontal: 20,
+        alignItems: 'flex-end',
+        zIndex: 10,
+    },
+    swiperWrapper: {
+        flex: 1, // This forces the Swiper to fill the remaining space BELOW the header
+    },
 });
