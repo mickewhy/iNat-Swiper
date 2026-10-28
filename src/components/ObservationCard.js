@@ -58,9 +58,9 @@ export default function ObservationCard({ observation }) {
       {/* Observation details (bottom overlay) */}
       <View style={styles.details}>
         <Text style={styles.speciesText}>
-          {observation.species_guess || observation.taxon?.name || "Unknown Species"}
+          {observation.taxon?.preferred_common_name || observation.taxon?.name || observation.species_guess || "Unknown Species"}
         </Text>
-        <Text style={styles.userText}>Observed by: {observation.user?.login}</Text>
+        <Text style={styles.userText}>{observation.user?.login}</Text>
       </View>
     </View>
   );
@@ -88,5 +88,5 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0,0,0,0.6)', 
   },
   speciesText: { color: 'white', fontSize: 28, fontWeight: 'bold' },
-  userText: { color: 'white', fontSize: 16, marginTop: 5 },
+  userText: { color: 'white', fontSize: 16, marginTop: 5, fontWeight: '100' },
 });
