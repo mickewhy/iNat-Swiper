@@ -598,7 +598,7 @@ export default function FiltersScreen({ initialFilters, onApply }) {
                         // Pass them back to index.tsx
                         onApply(newFilters);
                     }}>
-                        <Text style={{ color: 'white', fontSize: 16, fontWeight: 'bold' }}>START</Text>
+                        <Text style={{ color: 'white', fontSize: 16, fontWeight: 'bold' }}>Identify</Text>
                     </TouchableOpacity>
                 </View>
             </View>
@@ -644,19 +644,19 @@ const styles = StyleSheet.create({
         borderColor: 'white'
     },
     checkmark: {
-        color: '#809a7d',
+        color: '#74ac00',
         fontSize: 15,
         fontWeight: 'bold'
     },
 
     scrollArea: { flex: 1 },
     filterOption: { flexDirection: 'row', alignItems: 'center', padding: 15, backgroundColor: 'white', borderRadius: 8, marginBottom: 10, borderWidth: 1, borderColor: '#ddd' },
-    filterOptionSelected: { backgroundColor: '#809a7d', borderColor: '#809a7d' },
+    filterOptionSelected: { backgroundColor: '#999', borderColor: '#999' },
     filterText: { fontSize: 14, color: '#333', fontWeight: '500' },
     filterTextSelected: { color: 'white', fontWeight: 'bold' },
 
     footer: { paddingTop: 20, paddingBottom: 20 },
-    startButton: { backgroundColor: '#74ac00', padding: 15, borderRadius: 8, alignItems: 'center' },
+    startButton: { backgroundColor: '#74ac00', padding: 15, borderRadius: 100, alignItems: 'center' },
 
     dropdownTrigger: {
         flex: 1,
