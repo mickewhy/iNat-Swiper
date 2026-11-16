@@ -151,11 +151,13 @@ export default function FiltersScreen({ initialFilters, onApply }) {
     const [lrank, setLrank] = useState(initialFilters.lrank || '');
     const [activeDropdown, setActiveDropdown] = useState(null); // 'high' | 'low' | null
 
-    const [sortBy, setSortBy] = useState(initialFilters.sortBy || '');
-    const [sortOrder, setSortOrder] = useState(initialFilters.sortOrder || 'desc'); // 'asc' or 'desc'
+    const [sortBy, setSortBy] = useState(initialFilters.order_by || '');
+    const [sortOrder, setSortOrder] = useState(initialFilters.order || 'desc'); // 'asc' or 'desc'
 
-    const [withAnnotation, setWithAnnotation] = useState(initialFilters.withAnnotation || '');
-    const [withAnnotationValue, setWithAnnotationValue] = useState(initialFilters.withAnnotationValue || '');
+    const [withAnnotation, setWithAnnotation] = useState(initialFilters.term_id || '');
+    const [withAnnotationValue, setWithAnnotationValue] = useState(initialFilters.term_value_id || '');
+    const [withoutAnnotation, setWithoutAnnotation] = useState(initialFilters.without_term_id || '');
+    const [withoutAnnotationValue, setWithoutAnnotationValue] = useState(initialFilters.without_term_value_id || '');
 
     const toggleQualityGrade = (value) => {
         if (qualityGrades.includes(value)) {
@@ -178,7 +180,7 @@ export default function FiltersScreen({ initialFilters, onApply }) {
                         return (
                             <TouchableOpacity
                                 key={grade.value}
-                                style={[styles.checkboxCard, isSelected && styles.checkboxCardSelected]}
+                                style={[styles.checkboxCard, isSelected && styles.filterOptionSelected]}
                                 onPress={() => toggleQualityGrade(grade.value)}
                             >
                                 {/* Updated to a square box with a checkmark */}
@@ -257,27 +259,29 @@ export default function FiltersScreen({ initialFilters, onApply }) {
                 {/* Rank Section */}
                 <Text style={styles.sectionTitle}>Rank</Text>
                 <View style={styles.rowContainer}>
-                    {/* High Dropdown Trigger */}
-                    <TouchableOpacity
-                        style={styles.dropdownTrigger}
-                        onPress={() => setActiveDropdown('high')}
-                    >
-                        <Text style={styles.dropdownLabel}>High:</Text>
-                        <Text style={styles.dropdownValue}>
-                            {hrank ? RANKS.find(r => r.value === hrank)?.label : 'High'}
-                        </Text>
-                    </TouchableOpacity>
+                    <View style={styles.rankColumn}>
+                        <Text style={styles.subSectionTitle}>High</Text>
+                        <TouchableOpacity
+                            style={[styles.dropdownTrigger, styles.rankDropdownTrigger, hrank && styles.filterOptionSelected]}
+                            onPress={() => setActiveDropdown('high')}
+                        >
+                            <Text style={[styles.dropdownValue, hrank && styles.filterTextSelected]}>
+                                {hrank ? RANKS.find(r => r.value === hrank)?.label : 'High'}
+                            </Text>
+                        </TouchableOpacity>
+                    </View>
 
-                    {/* Low Dropdown Trigger */}
-                    <TouchableOpacity
-                        style={styles.dropdownTrigger}
-                        onPress={() => setActiveDropdown('low')}
-                    >
-                        <Text style={styles.dropdownLabel}>Low:</Text>
-                        <Text style={styles.dropdownValue}>
-                            {lrank ? RANKS.find(r => r.value === lrank)?.label : 'Low'}
-                        </Text>
-                    </TouchableOpacity>
+                    <View style={styles.rankColumn}>
+                        <Text style={styles.subSectionTitle}>Low</Text>
+                        <TouchableOpacity
+                            style={[styles.dropdownTrigger, styles.rankDropdownTrigger, lrank && styles.filterOptionSelected]}
+                            onPress={() => setActiveDropdown('low')}
+                        >
+                            <Text style={[styles.dropdownValue, lrank && styles.filterTextSelected]}>
+                                {lrank ? RANKS.find(r => r.value === lrank)?.label : 'Low'}
+                            </Text>
+                        </TouchableOpacity>
+                    </View>
                 </View>
                 {/* Rank Selection Modal */}
                 <Modal
@@ -336,21 +340,21 @@ export default function FiltersScreen({ initialFilters, onApply }) {
                 <View style={styles.rowContainer}>
                     {/* Sort By Trigger */}
                     <TouchableOpacity
-                        style={styles.dropdownTrigger}
+                        style={[styles.dropdownTrigger, sortBy && styles.filterOptionSelected]}
                         onPress={() => setActiveDropdown('sortBy')}
                     >
-                        <Text style={styles.dropdownValue}>
+                        <Text style={[styles.dropdownValue, sortBy && styles.filterTextSelected]}>
                             {sortBy ? SORT_OPTIONS.find(r => r.value === sortBy)?.label : 'Date Added'}
                         </Text>
                     </TouchableOpacity>
 
                     {/* Sort Order Trigger */}
                     <TouchableOpacity
-                        style={styles.dropdownTrigger}
+                        style={[styles.dropdownTrigger, sortOrder && !(sortOrder == 'desc' && !sortBy) && styles.filterOptionSelected]}
                         onPress={() => setActiveDropdown('sortOrder')}
                     >
-                        <Text style={styles.dropdownValue}>
-                            {sortOrder === 'asc' ? 'Ascending' : 'Descending'}
+                        <Text style={[styles.dropdownValue, sortOrder && !(sortOrder == 'desc' && !sortBy) && styles.filterTextSelected]}>
+                            {sortOrder === 'asc' ? 'Ascending' : sortOrder === 'desc' ? 'Descending' : 'None'}
                         </Text>
                     </TouchableOpacity>
                 </View>
@@ -408,24 +412,25 @@ export default function FiltersScreen({ initialFilters, onApply }) {
 
                 {/* Annotations Section */}
                 <Text style={styles.sectionTitle}>Annotations</Text>
+                <Text style={styles.subSectionTitle}>With Annotations</Text>
                 <View style={styles.rowContainer}>
                     {/* With Annotation Trigger */}
                     <TouchableOpacity
-                        style={styles.dropdownTrigger}
+                        style={[styles.dropdownTrigger, withAnnotation && styles.filterOptionSelected]}
                         onPress={() => setActiveDropdown('withAnnotation')}
                     >
-                        <Text style={styles.dropdownValue}>
-                            {withAnnotation ? ANNOTATION_OPTIONS.find(r => r.value === withAnnotation)?.label : 'None'}
+                        <Text style={[styles.dropdownValue, withAnnotation && styles.filterTextSelected]}>
+                            {withAnnotation ? ANNOTATION_OPTIONS.find(r => r.value === withAnnotation)?.label : 'With Annotation'}
                         </Text>
                     </TouchableOpacity>
 
                     {/* With Annotation Value Trigger */}
                     <TouchableOpacity
-                        style={styles.dropdownTrigger}
+                        style={[styles.dropdownTrigger, withAnnotationValue && styles.filterOptionSelected]}
                         onPress={() => setActiveDropdown('withAnnotationValue')}
                     >
-                        <Text style={styles.dropdownValue}>
-                            {withAnnotationValue ? ANNOTATION_VALUE_OPTIONS.find(r => r.value === withAnnotationValue)?.label : 'None'}
+                        <Text style={[styles.dropdownValue, withAnnotationValue && styles.filterTextSelected]}>
+                            {withAnnotationValue ? ANNOTATION_VALUE_OPTIONS.find(r => r.value === withAnnotationValue)?.label : 'Any'}
                         </Text>
                     </TouchableOpacity>
                 </View>
@@ -482,6 +487,81 @@ export default function FiltersScreen({ initialFilters, onApply }) {
                     </View>
                 </Modal>
 
+                <Text style={styles.subSectionTitle}>Without Annotations</Text>
+                <View style={styles.rowContainer}>
+                    {/* Without Annotation Trigger */}
+                    <TouchableOpacity
+                        style={[styles.dropdownTrigger, withoutAnnotation && styles.filterOptionSelected]}
+                        onPress={() => setActiveDropdown('withoutAnnotation')}
+                    >
+                        <Text style={[styles.dropdownValue, withoutAnnotation && styles.filterTextSelected]}>
+                            {withoutAnnotation ? ANNOTATION_OPTIONS.find(r => r.value === withoutAnnotation)?.label : 'Without Annotation'}
+                        </Text>
+                    </TouchableOpacity>
+
+                    {/* Without Annotation Value Trigger */}
+                    <TouchableOpacity
+                        style={[styles.dropdownTrigger, withoutAnnotationValue && styles.filterOptionSelected]}
+                        onPress={() => setActiveDropdown('withoutAnnotationValue')}
+                    >
+                        <Text style={[styles.dropdownValue, withoutAnnotationValue && styles.filterTextSelected]}>
+                            {withoutAnnotationValue ? ANNOTATION_VALUE_OPTIONS.find(r => r.value === withoutAnnotationValue)?.label : 'Any'}
+                        </Text>
+                    </TouchableOpacity>
+                </View>
+                {/* Without Annotation Modal */}
+                <Modal
+                    visible={activeDropdown === 'withoutAnnotation' || activeDropdown === 'withoutAnnotationValue'}
+                    animationType="slide"
+                    transparent={true}
+                >
+                    <View style={styles.modalOverlay}>
+                        <View style={styles.modalContent}>
+                            <Text style={styles.modalTitle}>
+                                {activeDropdown === 'withoutAnnotation' ? 'Without Annotation' : 'Without Annotation Value'}
+                            </Text>
+
+                            {/* Option to clear/reset */}
+                            <TouchableOpacity
+                                style={styles.rankOption}
+                                onPress={() => {
+                                    if (activeDropdown === 'withoutAnnotation') setWithoutAnnotation('');
+                                    if (activeDropdown === 'withoutAnnotationValue') setWithoutAnnotationValue('');
+                                    setActiveDropdown(null);
+                                }}
+                            >
+                                <Text style={[styles.rankText, { color: '#888', fontStyle: 'italic' }]}>
+                                    None (Default)
+                                </Text>
+                            </TouchableOpacity>
+
+                            <ScrollView style={{ maxHeight: 300 }}>
+                                {/* only ones where the value option parent is the current annotation value */}
+                                {(activeDropdown === 'withoutAnnotationValue' ? ANNOTATION_VALUE_OPTIONS.filter(option => option.parent === withoutAnnotation) : ANNOTATION_OPTIONS).map((sort) => (
+                                    <TouchableOpacity
+                                        key={sort.value}
+                                        style={styles.rankOption}
+                                        onPress={() => {
+                                            if (activeDropdown === 'withoutAnnotation') setWithoutAnnotation(sort.value);
+                                            if (activeDropdown === 'withoutAnnotationValue') setWithoutAnnotationValue(sort.value);
+                                            setActiveDropdown(null);
+                                        }}
+                                    >
+                                        <Text style={styles.rankText}>{sort.label}</Text>
+                                    </TouchableOpacity>
+                                ))}
+                            </ScrollView>
+
+                            <TouchableOpacity
+                                style={styles.closeModalButton}
+                                onPress={() => setActiveDropdown(null)}
+                            >
+                                <Text style={{ color: 'white', fontWeight: 'bold' }}>Cancel</Text>
+                            </TouchableOpacity>
+                        </View>
+                    </View>
+                </Modal>
+
                 {/* Start Button */}
                 <View style={styles.footer}>
                     <TouchableOpacity style={styles.startButton} onPress={() => {
@@ -507,10 +587,13 @@ export default function FiltersScreen({ initialFilters, onApply }) {
                         if (lrank) newFilters.lrank = lrank;
 
                         if (sortBy) newFilters.order_by = sortBy;
-                        if (sortOrder != 'desc') newFilters.order = sortOrder;
+                        if (sortOrder && sortOrder !== 'desc') newFilters.order = sortOrder;
 
                         if (withAnnotation) newFilters.term_id = withAnnotation;
                         if (withAnnotationValue) newFilters.term_value_id = withAnnotationValue;
+
+                        if (withoutAnnotation) newFilters.without_term_id = withoutAnnotation;
+                        if (withoutAnnotationValue) newFilters.without_term_value_id = withoutAnnotationValue;
 
                         // Pass them back to index.tsx
                         onApply(newFilters);
@@ -526,6 +609,7 @@ export default function FiltersScreen({ initialFilters, onApply }) {
 const styles = StyleSheet.create({
     container: { flex: 1, backgroundColor: '#f5f5f5', padding: 20, paddingTop: 60 },
     sectionTitle: { fontSize: 18, fontWeight: '600', marginBottom: 10, marginTop: 10, color: '#333' },
+    subSectionTitle: { fontSize: 12, fontWeight: '500', marginTop: 8, color: '#666' },
 
     // Side-by-side row styling
     rowContainer: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 15, gap: 8 },
@@ -540,7 +624,8 @@ const styles = StyleSheet.create({
         borderColor: '#ddd',
         justifyContent: 'center'
     },
-    checkboxCardSelected: { backgroundColor: '#809a7d', borderColor: '#809a7d' },
+
+    rankColumn: { flex: 1, gap: 6 },
 
     // Mini indicator dot/circle inside the check card
     checkboxBox: {
@@ -575,6 +660,7 @@ const styles = StyleSheet.create({
 
     dropdownTrigger: {
         flex: 1,
+        minHeight: 44,
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
@@ -584,7 +670,7 @@ const styles = StyleSheet.create({
         borderWidth: 1,
         borderColor: '#ddd',
     },
-    dropdownLabel: { fontSize: 14, color: '#666' },
+    rankDropdownTrigger: { flex: 0, width: '100%' },
     dropdownValue: { fontSize: 14, color: '#333', fontWeight: 'bold' },
 
     modalOverlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.5)' },

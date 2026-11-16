@@ -265,5 +265,6 @@ const styles = StyleSheet.create({
         fontSize: 14,
         textAlign: 'center',
         lineHeight: 20,
+        fontStyle: 'italic',
     },
 });
