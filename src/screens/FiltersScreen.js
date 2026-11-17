@@ -195,6 +195,8 @@ export default function FiltersScreen({ initialFilters, onApply }) {
                     })}
                 </View>
 
+                <View style={styles.separator} />
+
                 {/* Iconic Taxa Section */}
                 <Text style={styles.sectionTitle}>Categories</Text>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 10, justifyContent: 'center' }}>
@@ -228,6 +230,8 @@ export default function FiltersScreen({ initialFilters, onApply }) {
                     ))}
                 </View>
 
+                <View style={styles.separator} />
+
                 {/* Show Section */}
                 <Text style={styles.sectionTitle}>Show</Text>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 10, justifyContent: 'center' }}>
@@ -255,6 +259,8 @@ export default function FiltersScreen({ initialFilters, onApply }) {
                         </TouchableOpacity>
                     ))}
                 </View>
+
+                <View style={styles.separator} />
 
                 {/* Rank Section */}
                 <Text style={styles.sectionTitle}>Rank</Text>
@@ -335,6 +341,8 @@ export default function FiltersScreen({ initialFilters, onApply }) {
                     </View>
                 </Modal>
 
+                <View style={styles.separator} />
+
                 {/* Sort By Section */}
                 <Text style={styles.sectionTitle}>Sort By</Text>
                 <View style={styles.rowContainer}>
@@ -409,6 +417,8 @@ export default function FiltersScreen({ initialFilters, onApply }) {
                         </View>
                     </View>
                 </Modal>
+
+                <View style={styles.separator} />
 
                 {/* Annotations Section */}
                 <Text style={styles.sectionTitle}>Annotations</Text>
@@ -607,7 +617,7 @@ export default function FiltersScreen({ initialFilters, onApply }) {
 }
 
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: '#f5f5f5', padding: 20, paddingTop: 60 },
+    container: { flex: 1, backgroundColor: '#f5f5f5', padding: 20 },
     sectionTitle: { fontSize: 18, fontWeight: '600', marginBottom: 10, marginTop: 10, color: '#333' },
     subSectionTitle: { fontSize: 12, fontWeight: '500', marginTop: 8, color: '#666' },
 
@@ -678,5 +688,6 @@ const styles = StyleSheet.create({
     modalTitle: { fontSize: 18, fontWeight: 'bold', marginBottom: 15, textAlign: 'center' },
     rankOption: { paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: '#eee' },
     rankText: { fontSize: 16, color: '#333' },
-    closeModalButton: { backgroundColor: '#666', padding: 12, borderRadius: 8, alignItems: 'center', marginTop: 15 }
+    closeModalButton: { backgroundColor: '#666', padding: 12, borderRadius: 8, alignItems: 'center', marginTop: 15 },
+    separator: { height: 1, backgroundColor: '#ddd', marginVertical: 15 },
 });
