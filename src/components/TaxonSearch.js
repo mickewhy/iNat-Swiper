@@ -90,7 +90,7 @@ export default function TaxonSearch({ onSelectTaxon }) {
 
 const styles = StyleSheet.create({
   container: { zIndex: 10, width: '100%', marginBottom: 15 },
-  input: { borderWidth: 1, borderColor: '#ccc', padding: 12, borderRadius: 8, backgroundColor: '#f9f9f9', fontSize: 16 },
+  input: { borderWidth: 1, borderColor: '#ccc', padding: 12, borderRadius: 8, backgroundColor: '#f9f9f9', fontSize: 16, color: '#888' },
   resultsContainer: {
     backgroundColor: 'white',
     borderWidth: 1,

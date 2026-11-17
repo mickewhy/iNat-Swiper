@@ -1,6 +1,14 @@
 import { useState } from 'react';
 import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
+function titleCase(str) {
+  return str
+    .toLowerCase()
+    .split(' ')
+    .map(word => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(' ');
+}
+
 export default function ObservationCard({ observation }) {
   const [photoIndex, setPhotoIndex] = useState(0);
 
@@ -49,7 +57,7 @@ export default function ObservationCard({ observation }) {
             key={index}
             style={[
               styles.indicator,
-              { backgroundColor: index === photoIndex ? '#fff' : 'rgba(255,255,255,0.4)' }
+              { backgroundColor: index === photoIndex ? '#74ac00' : 'rgba(255,255,255,0.75)' }
             ]}
           />
         ))}
@@ -58,7 +66,7 @@ export default function ObservationCard({ observation }) {
       {/* Observation details (bottom overlay) */}
       <View style={styles.details}>
         <Text style={styles.speciesText}>
-          {observation.taxon?.preferred_common_name || observation.taxon?.name || observation.species_guess || "Unknown Species"}
+          {titleCase(observation.taxon?.preferred_common_name) || titleCase(observation.taxon?.name) || titleCase(observation.species_guess) || "Unknown Species"}
         </Text>
         <Text style={styles.userText}>{observation.user?.login}</Text>
       </View>
@@ -67,9 +75,9 @@ export default function ObservationCard({ observation }) {
 }
 
 const styles = StyleSheet.create({
-  card: { flex: 1, borderRadius: 15, overflow: 'hidden', backgroundColor: 'black' },
+  card: { flex: 1, borderRadius: 12, overflow: 'hidden', backgroundColor: '#f5f5f5' },
   image: { width: '100%', height: '100%', resizeMode: 'cover' },
-  noImage: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#e0e0e0' },
+  noImage: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#f5f5f5' },
   
   // Tap zones split the screen exactly 50/50
   tapZones: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, flexDirection: 'row' },
@@ -84,9 +92,11 @@ const styles = StyleSheet.create({
   details: {
     position: 'absolute',
     bottom: 0, left: 0, right: 0,
-    padding: 20,
-    backgroundColor: 'rgba(0,0,0,0.6)', 
+    padding: 18,
+    backgroundColor: 'rgba(255,255,255,0.7)',
+    borderTopWidth: 1,
+    borderTopColor: '#e8e8e8',
   },
-  speciesText: { color: 'white', fontSize: 28, fontWeight: 'bold' },
-  userText: { color: 'white', fontSize: 16, marginTop: 5, fontWeight: '100' },
+  speciesText: { color: '#74ac00', fontSize: 25, fontWeight: 'bold' },
+  userText: { color: '#888', fontSize: 14, marginTop: 5, fontFamily: 'Georgia, serif' },
 });
