@@ -1,15 +1,24 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import axios from 'axios';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, Modal, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import Swiper from 'react-native-deck-swiper';
 import ObservationCard from '../components/ObservationCard';
 import TaxonSearch from '../components/TaxonSearch';
 
+const PAGE_SIZE = 10;
+
 export default function SwiperScreen({ filters, onOpenFilters }) {
     const [observations, setObservations] = useState([]);
     const [token, setToken] = useState(null);
     const [loading, setLoading] = useState(true);
+    const observationsRef = useRef([]);
+    const pageRef = useRef(0);
+    const fetchingMoreRef = useRef(false);
+    const hasMoreRef = useRef(true);
+    const resumeAfterFetchRef = useRef(false);
+    const swiperRef = useRef(null);
+    const requestIdRef = useRef(0);
 
     // State for the Modal and IDs
     const [modalVisible, setModalVisible] = useState(false);
@@ -19,39 +28,94 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
 
     useEffect(() => {
         // If the filters prop changes, reset and fetch again
-        setupApp();
+        requestIdRef.current += 1;
+        const requestId = requestIdRef.current;
+        pageRef.current = 0;
+        fetchingMoreRef.current = false;
+        hasMoreRef.current = true;
+        resumeAfterFetchRef.current = false;
+        observationsRef.current = [];
+        setupApp(requestId);
     }, [filters]);
 
-    const setupApp = async () => {
+    const setupApp = async (requestId) => {
         const savedToken = await AsyncStorage.getItem('iNatToken');
+        if (requestId !== requestIdRef.current) return;
         setToken(savedToken);
         if (savedToken) {
-            fetchObservations(savedToken);
+            fetchObservations(savedToken, 1, false, requestId);
+        } else {
+            setLoading(false);
         }
     };
 
-    const fetchObservations = async (apiToken) => {
+    const fetchObservations = async (apiToken, page, append, requestId) => {
         try {
-            setLoading(true);
-            setObservations([]); // Clear old cards while loading
+            if (!append) {
+                setLoading(true);
+                setObservations([]);
+            }
 
-            // https://api.inaturalist.org/v1/observations?reviewed=false&term_id=22&term_value_id=27&quality_grade=needs_id&verifiable=any
             const requestParams = { per_page: 10, ...filters };
             const url = new URL('https://api.inaturalist.org/v1/observations');
             Object.keys(requestParams).forEach(key => url.searchParams.append(key, requestParams[key]));
-
             console.log("Fetching from URL:", url.toString());
             const response = await axios.get('https://api.inaturalist.org/v1/observations', {
-                // Merge default params with whatever filters the user selected
-                params: { reviewed: false, per_page: 10, ...filters },
+                params: { reviewed: false, per_page: PAGE_SIZE, page, ...filters },
                 headers: { Authorization: apiToken } // Pass the token in the headers
             });
-            setObservations(response.data.results);
+            if (requestId !== requestIdRef.current) return;
+
+            const results = response.data.results;
+            hasMoreRef.current = results.length === PAGE_SIZE;
+            pageRef.current = page;
+
+            if (append) {
+                const firstNewCardIndex = observationsRef.current.length;
+                const updatedObservations = [...observationsRef.current, ...results];
+                observationsRef.current = updatedObservations;
+                setObservations(updatedObservations);
+
+                if (resumeAfterFetchRef.current) {
+                    resumeAfterFetchRef.current = false;
+                    if (results.length > 0) {
+                        setTimeout(() => swiperRef.current?.jumpToCardIndex(firstNewCardIndex), 0);
+                    }
+                }
+            } else {
+                observationsRef.current = results;
+                setObservations(results);
+            }
         } catch (error) {
             console.error("Error fetching observations:", error);
         } finally {
-            setLoading(false);
+            if (requestId === requestIdRef.current) {
+                if (!append) setLoading(false);
+                if (append) fetchingMoreRef.current = false;
+            }
         }
+    };
+
+    const loadMoreObservations = (resumeWhenReady = false) => {
+        if (!token || !hasMoreRef.current) return;
+        if (fetchingMoreRef.current) {
+            if (resumeWhenReady) resumeAfterFetchRef.current = true;
+            return;
+        }
+
+        fetchingMoreRef.current = true;
+        resumeAfterFetchRef.current = resumeWhenReady;
+        fetchObservations(token, pageRef.current + 1, true, requestIdRef.current);
+    };
+
+    const handleSwipe = (index) => {
+        if (index >= observationsRef.current.length - 3) {
+            loadMoreObservations();
+        }
+    };
+
+    const handleSwipedAll = () => {
+        loadMoreObservations(true);
     };
 
     const handleSwipeLeft = async (index) => {
@@ -77,6 +141,11 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
         setSelectedTaxon(null);
         setComment('');
     };
+
+    const handleSwipeTop = (index) => {
+        const obs = observations[index];
+        console.log(`Wants to view details for observation: ${obs.id}`);
+    }
 
     const submitIdentification = async () => {
         if (!selectedTaxon) {
@@ -153,6 +222,7 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
 
             <View style={styles.swiperWrapper}>
                 <Swiper
+                    ref={swiperRef}
                     cards={observations}
                     renderCard={(card) => {
                         if (!card) return null;
@@ -164,11 +234,14 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
                     }}
                     onSwipedLeft={handleSwipeLeft}
                     onSwipedRight={handleSwipeRight}
+                    onSwipedTop={handleSwipeTop}
+                    onSwiped={handleSwipe}
+                    onSwipedAll={handleSwipedAll}
                     cardIndex={0}
                     backgroundColor="transparent"
                     stackSize={3}
                     disableBottomSwipe={true}
-                    disableTopSwipe={true}
+                    // disableTopSwipe={true}
                     horizontalThreshold={50}
                 />
             </View>
