@@ -2,11 +2,11 @@ import { useState } from 'react';
 import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
 function titleCase(str) {
-  return str
+  return str ? str
     .toLowerCase()
     .split(' ')
     .map(word => word.charAt(0).toUpperCase() + word.slice(1))
-    .join(' ');
+    .join(' ') : str;
 }
 
 export default function ObservationCard({ observation }) {
@@ -78,16 +78,16 @@ const styles = StyleSheet.create({
   card: { flex: 1, borderRadius: 12, overflow: 'hidden', backgroundColor: '#f5f5f5' },
   image: { width: '100%', height: '100%', resizeMode: 'cover' },
   noImage: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#f5f5f5' },
-  
+
   // Tap zones split the screen exactly 50/50
   tapZones: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, flexDirection: 'row' },
   leftZone: { flex: 1 },
   rightZone: { flex: 1 },
-  
+
   // Styling for the photo progress indicators
   indicatorContainer: { position: 'absolute', top: 10, left: 10, right: 10, flexDirection: 'row', gap: 5 },
   indicator: { flex: 1, height: 4, borderRadius: 2 },
-  
+
   // Dark overlay box at the bottom so white text is readable
   details: {
     position: 'absolute',
