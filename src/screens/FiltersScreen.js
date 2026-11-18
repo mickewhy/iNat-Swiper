@@ -23,7 +23,7 @@ ICONIC_TAXA.forEach(taxon => {
 const QUALITY_GRADES = [
     { label: 'Casual', value: 'casual' },
     { label: 'Needs ID', value: 'needs_id' },
-    { label: 'Research', value: 'research_grade' },
+    { label: 'Research Grade', value: 'research' },
 ];
 
 const SHOW_OPTIONS = [
