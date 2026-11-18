@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Image } from 'expo-image';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
 function titleCase(str) {
   return str ? str
@@ -9,17 +10,17 @@ function titleCase(str) {
     .join(' ') : str;
 }
 
-export default function ObservationCard({ observation }) {
+export default function ObservationCard({ observation, fontsLoaded }) {
   const [photoIndex, setPhotoIndex] = useState(0);
 
   // iNat usually returns 1 or more photos
   const photos = observation?.photos || [];
   const hasPhotos = photos.length > 0;
 
-  // Replace 'square' with 'medium' in the URL to get a better quality image
+  // The smaller CDN size is sufficient for a mobile card and avoids oversized downloads.
   const getImageUrl = (url) => {
     if (!url) return null;
-    return url.replace('square', 'medium');
+    return url.replace('square', 'small');
   };
 
   // Handle tapping the left and right sides of the image
@@ -38,6 +39,9 @@ export default function ObservationCard({ observation }) {
           <Image
             source={{ uri: getImageUrl(photos[photoIndex].url) }}
             style={styles.image}
+            contentFit="cover"
+            cachePolicy="memory-disk"
+            transition={150}
           />
         ) : (
           <View style={styles.noImage}>
@@ -74,7 +78,11 @@ export default function ObservationCard({ observation }) {
 
         {/* Identification Count */}
         <View style={styles.identificationCount}>
-          <Text style={styles.identificationIcon}>{'\uE008'}</Text>
+          {fontsLoaded ? (
+            <Text style={styles.identificationIcon}>{'\uE008'}</Text>
+          ) : (
+            <Text style={styles.identificationFallback}>ID</Text>
+          )}
           <Text style={styles.identificationText}>
             {observation.identifications?.length || 0}
           </Text>
@@ -132,6 +140,11 @@ const styles = StyleSheet.create({
     fontFamily: 'INatIcons',
     color: '#74ac00',
     fontSize: 14,
+  },
+  identificationFallback: {
+    color: '#74ac00',
+    fontSize: 11,
+    fontWeight: 'bold',
   },
 
   tapZones: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, flexDirection: 'row' },

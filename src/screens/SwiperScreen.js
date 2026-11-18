@@ -5,11 +5,36 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, Keyboard, Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import Swiper from 'react-native-deck-swiper';
 import ObservationCard from '../components/ObservationCard';
+import ObservationMap from '../components/ObservationMap';
 import TaxonSearch from '../components/TaxonSearch';
 
 const PAGE_SIZE = 10;
 const inatIconsFont = require('../../assets/fonts/inaturalisticons.ttf');
 const fontAwesomeFont = require('../../assets/fonts/fontawesome-webfont.ttf');
+
+const getPublicObservationCoordinates = (observation) => {
+    if (!observation || observation.geoprivacy === 'private' || typeof observation.location !== 'string') {
+        return null;
+    }
+
+    const [latitudeValue, longitudeValue] = observation.location.split(',');
+    if (!latitudeValue || !longitudeValue) return null;
+
+    const latitude = Number(latitudeValue);
+    const longitude = Number(longitudeValue);
+    if (
+        !Number.isFinite(latitude)
+        || !Number.isFinite(longitude)
+        || latitude < -90
+        || latitude > 90
+        || longitude < -180
+        || longitude > 180
+    ) {
+        return null;
+    }
+
+    return { latitude, longitude };
+};
 
 const getIdentificationStatus = (identification) => {
     const categoryValue = identification.category || identification.status || '';
@@ -87,6 +112,7 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
         FontAwesome: fontAwesomeFont,
     });
     const [observations, setObservations] = useState([]);
+    const [observationsError, setObservationsError] = useState(false);
     const [token, setToken] = useState(null);
     const [loading, setLoading] = useState(true);
     const observationsRef = useRef([]);
@@ -103,6 +129,7 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
 
     // State for the Modal and IDs
     const [modalVisible, setModalVisible] = useState(false);
+    const [mapModalVisible, setMapModalVisible] = useState(false);
     const [activeObs, setActiveObs] = useState(null);
     const [identifications, setIdentifications] = useState([]);
     const [observationComments, setObservationComments] = useState([]);
@@ -111,6 +138,7 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
     const [commentExpanded, setCommentExpanded] = useState(false);
     const [selectedTaxon, setSelectedTaxon] = useState(null);
     const [comment, setComment] = useState('');
+    const activeObsCoordinates = getPublicObservationCoordinates(activeObs);
 
     useEffect(() => {
         if (fontError) {
@@ -159,6 +187,7 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
         try {
             if (!append) {
                 setLoading(true);
+                setObservationsError(false);
                 setObservations([]);
             }
 
@@ -168,7 +197,8 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
             console.log("Fetching from URL:", url.toString());
             const response = await axios.get('https://api.inaturalist.org/v1/observations', {
                 params: { reviewed: false, per_page: PAGE_SIZE, page, ...filters },
-                headers: { Authorization: apiToken } // Pass the token in the headers
+                headers: { Authorization: apiToken },
+                timeout: 20000,
             });
             if (!mountedRef.current || requestId !== requestIdRef.current) return;
 
@@ -199,6 +229,9 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
             }
         } catch (error) {
             console.error("Error fetching observations:", error);
+            if (!append && mountedRef.current && requestId === requestIdRef.current) {
+                setObservationsError(true);
+            }
         } finally {
             if (mountedRef.current && requestId === requestIdRef.current) {
                 if (!append) setLoading(false);
@@ -353,7 +386,7 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
         setModalVisible(false);
     };
 
-    if (loading || (!fontsLoaded && !fontError)) {
+    if (loading) {
         return (
             <View style={styles.loadingContainer}>
                 <ActivityIndicator size="large" color="#74ac00" />
@@ -405,7 +438,7 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
                         if (!card) return null;
                         return (
                             <View style={styles.cardContainer}>
-                                <ObservationCard observation={card} />
+                                <ObservationCard observation={card} fontsLoaded={fontsLoaded} />
                             </View>
                         );
                     }}
@@ -439,7 +472,7 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
             </View>
 
             {/* SUGGEST ID MODAL (Appears on Swipe Right) */}
-            <Modal visible={modalVisible} animationType="slide" transparent={true}>
+            <Modal visible={modalVisible && !mapModalVisible} animationType="slide" transparent={true}>
                 <View style={styles.modalOverlay}>
                     <View style={styles.modalContent}>
                         <Text style={styles.modalTitle}>Suggest an Identification</Text>
@@ -560,9 +593,9 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
                                                         <View style={[styles.statusIcon, { backgroundColor: status.color }]}>
                                                             <Text style={[
                                                                 styles.statusIconText,
-                                                                status.fontFamily && { fontFamily: status.fontFamily },
+                                                                fontsLoaded && status.fontFamily && { fontFamily: status.fontFamily },
                                                             ]}>
-                                                                {status.icon}
+                                                                {fontsLoaded ? status.icon : '•'}
                                                             </Text>
                                                         </View>
                                                         <Text style={[styles.statusLabel, { color: status.color }]}>
@@ -600,6 +633,20 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
 
                         <View style={styles.modalButtons}>
                             <TouchableOpacity
+                                style={styles.mapButton}
+                                onPress={() => {
+                                    setCommentExpanded(false);
+                                    Keyboard.dismiss();
+                                    setMapModalVisible(true);
+                                }}
+                                accessibilityRole="button"
+                                accessibilityLabel="Show observation map"
+                            >
+                                <Text style={[styles.mapButtonIcon, !fontsLoaded && styles.mapButtonFallback]}>
+                                    {fontsLoaded ? '\uF278' : 'Map'}
+                                </Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity
                                 style={styles.cancelButton}
                                 onPress={closeModal}
                                 accessibilityRole="button"
@@ -615,6 +662,53 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
                                 <Text style={styles.submitButtonText}>Submit ID</Text>
                             </TouchableOpacity>
                         </View>
+                    </View>
+                </View>
+            </Modal>
+            <Modal
+                visible={mapModalVisible}
+                animationType="slide"
+                onRequestClose={() => setMapModalVisible(false)}
+            >
+                <View style={styles.mapModal}>
+                    <View style={styles.mapHeader}>
+                        <Text style={styles.mapTitle}>Observation location</Text>
+                        <TouchableOpacity
+                            style={styles.mapCloseButton}
+                            onPress={() => setMapModalVisible(false)}
+                            accessibilityRole="button"
+                            accessibilityLabel="Close map"
+                        >
+                            <Text style={[styles.mapCloseIcon, !fontsLoaded && styles.mapCloseFallback]}>
+                                {fontsLoaded ? '\uF00D' : '×'}
+                            </Text>
+                        </TouchableOpacity>
+                    </View>
+                    {activeObsCoordinates ? (
+                        <ObservationMap
+                            style={styles.map}
+                            coordinates={activeObsCoordinates}
+                            title={
+                                    activeObs?.taxon?.preferred_common_name
+                                    || activeObs?.taxon?.name
+                                    || 'Observation'
+                            }
+                        />
+                    ) : (
+                        <View style={styles.mapUnavailable}>
+                            <Text style={styles.mapUnavailableText}>
+                                No public location is available for this observation.
+                            </Text>
+                        </View>
+                    )}
+                    <View style={styles.mapFooter}>
+                        <TouchableOpacity
+                            style={styles.cancelButton}
+                            onPress={() => setMapModalVisible(false)}
+                            accessibilityRole="button"
+                        >
+                            <Text style={styles.cancelButtonText}>Close map</Text>
+                        </TouchableOpacity>
                     </View>
                 </View>
             </Modal>
@@ -701,8 +795,39 @@ const styles = StyleSheet.create({
     modalButtons: {
         flexDirection: 'row',
         justifyContent: 'flex-end',
+        alignItems: 'center',
         gap: 10,
     },
+    mapButton: {
+        width: 44,
+        height: 44,
+        borderRadius: 22,
+        borderWidth: 1,
+        borderColor: '#ddd',
+        backgroundColor: '#f8f8f8',
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    mapButtonIcon: { color: '#555', fontFamily: 'FontAwesome', fontSize: 18 },
+    mapButtonFallback: { fontFamily: undefined, fontSize: 11, fontWeight: '600' },
+    mapModal: { flex: 1, backgroundColor: '#fff' },
+    mapHeader: {
+        minHeight: 60,
+        paddingHorizontal: 20,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        borderBottomWidth: 1,
+        borderBottomColor: '#eee',
+    },
+    mapTitle: { color: '#333', fontSize: 18, fontWeight: 'bold' },
+    mapCloseButton: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
+    mapCloseIcon: { color: '#555', fontFamily: 'FontAwesome', fontSize: 18 },
+    mapCloseFallback: { fontFamily: undefined, fontSize: 24 },
+    map: { flex: 1 },
+    mapUnavailable: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
+    mapUnavailableText: { color: '#666', fontSize: 15, textAlign: 'center' },
+    mapFooter: { padding: 16, alignItems: 'flex-end', borderTopWidth: 1, borderTopColor: '#eee' },
     cancelButton: {
         paddingVertical: 12,
         paddingHorizontal: 18,
