@@ -71,6 +71,14 @@ export default function ObservationCard({ observation }) {
           {titleCase(observation.taxon?.preferred_common_name) || titleCase(observation.taxon?.name) || titleCase(observation.species_guess) || "Unknown Species"}
         </Text>
         <Text style={styles.userText}>{observation.user?.login}</Text>
+
+        {/* Identification Count */}
+        <View style={styles.identificationCount}>
+          <Text style={styles.identificationIcon}>{'\uE008'}</Text>
+          <Text style={styles.identificationText}>
+            {observation.identifications?.length || 0}
+          </Text>
+        </View>
       </View>
     </View>
   );
@@ -94,8 +102,37 @@ const styles = StyleSheet.create({
     position: 'relative',
     backgroundColor: '#e8e8e8',
   },
-  image: { width: '100%', height: '100%', resizeMode: 'cover' },
-  noImage: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#f5f5f5' },
+  image: {
+    width: '100%',
+    height: '100%',
+    resizeMode: 'cover'
+  },
+  noImage: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#f5f5f5'
+  },
+
+  identificationCount: {
+    position: 'absolute',
+    bottom: 10,
+    right: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  identificationText: {
+    color: '#74ac00',
+    fontSize: 14,
+    fontWeight: 'bold',
+    paddingBottom: 2,
+  },
+  identificationIcon: {
+    fontFamily: 'INatIcons',
+    color: '#74ac00',
+    fontSize: 14,
+  },
 
   tapZones: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, flexDirection: 'row' },
   leftZone: { flex: 1 },
