@@ -133,7 +133,7 @@ const ANNOTATION_VALUE_OPTIONS = [
     { label: 'Cannot Be Determined', value: '20', parent: '9' },
 ];
 
-export default function FiltersScreen({ initialFilters, onApply }) {
+export default function FiltersScreen({ initialFilters, onApply, onCancel }) {
     // Initialize with existing filters if the user comes back to edit them
     const [iconicTaxon, setIconicTaxon] = useState(initialFilters.iconic_taxa || '');
 
@@ -170,8 +170,9 @@ export default function FiltersScreen({ initialFilters, onApply }) {
     };
 
     return (
-        <ScrollView style={styles.scrollArea}>
-            <View style={styles.container}>
+        <View style={styles.screen}>
+            <ScrollView style={styles.scrollArea}>
+                <View style={styles.container}>
                 {/* Quality Grade Section */}
                 <Text style={styles.sectionTitle}>Quality Grade</Text>
                 <View style={styles.rowContainer}>
@@ -611,13 +612,41 @@ export default function FiltersScreen({ initialFilters, onApply }) {
                         <Text style={{ color: 'white', fontSize: 16, fontWeight: 'bold' }}>Identify</Text>
                     </TouchableOpacity>
                 </View>
+                </View>
+            </ScrollView>
+            <View pointerEvents="box-none" style={styles.headerContainer}>
+                <TouchableOpacity
+                    style={styles.cancelTopButton}
+                    onPress={onCancel}
+                    accessibilityRole="button"
+                >
+                    <Text style={styles.cancelTopButtonText}>Cancel</Text>
+                </TouchableOpacity>
             </View>
-        </ScrollView>
+        </View>
     );
 }
 
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: '#f5f5f5', padding: 20 },
+    screen: { flex: 1 },
+    headerContainer: {
+        position: 'absolute',
+        top: 10,
+        left: 0,
+        right: 0,
+        paddingHorizontal: 20,
+        alignItems: 'flex-end',
+        zIndex: 10,
+        elevation: 10,
+    },
+    cancelTopButton: {
+        backgroundColor: '#666',
+        paddingHorizontal: 17,
+        paddingVertical: 10,
+        borderRadius: 20,
+    },
+    cancelTopButtonText: { color: 'white', fontWeight: 'bold', fontSize: 14 },
+    container: { flex: 1, backgroundColor: '#f5f5f5', padding: 20, paddingTop: 60 },
     sectionTitle: { fontSize: 18, fontWeight: '600', marginBottom: 10, marginTop: 10, color: '#333' },
     subSectionTitle: { fontSize: 12, fontWeight: '500', marginTop: 8, color: '#666' },
 
