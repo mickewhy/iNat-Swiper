@@ -173,445 +173,445 @@ export default function FiltersScreen({ initialFilters, onApply, onCancel }) {
         <View style={styles.screen}>
             <ScrollView style={styles.scrollArea}>
                 <View style={styles.container}>
-                {/* Quality Grade Section */}
-                <Text style={styles.sectionTitle}>Quality Grade</Text>
-                <View style={styles.rowContainer}>
-                    {QUALITY_GRADES.map((grade) => {
-                        const isSelected = qualityGrades.includes(grade.value);
-                        return (
-                            <TouchableOpacity
-                                key={grade.value}
-                                style={[styles.checkboxCard, isSelected && styles.filterOptionSelected]}
-                                onPress={() => toggleQualityGrade(grade.value)}
-                            >
-                                {/* Updated to a square box with a checkmark */}
-                                <View style={[styles.checkboxBox, isSelected && styles.checkboxBoxSelected]}>
-                                    {isSelected && <Text style={styles.checkmark}>✓</Text>}
-                                </View>
-                                <Text style={[styles.filterText, isSelected && styles.filterTextSelected]}>
-                                    {grade.label}
-                                </Text>
-                            </TouchableOpacity>
-                        );
-                    })}
-                </View>
-
-                <View style={styles.separator} />
-
-                {/* Iconic Taxa Section */}
-                <Text style={styles.sectionTitle}>Categories</Text>
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 10, justifyContent: 'center' }}>
-                    {ICONIC_TAXA.map((taxon) => (
-                        <TouchableOpacity
-                            key={taxon.label}
-                            style={[
-                                styles.filterOption,
-                                iconicTaxon === taxon.value && styles.filterOptionSelected
-                            ]}
-                            onPress={() => {
-                                if (iconicTaxon === taxon.value)
-                                    setIconicTaxon('');
-                                else
-                                    setIconicTaxon(taxon.value);
-                            }}
-                        >
-
-                            <img
-                                src={taxon.link}
-                                style={{ maxWidth: 20, maxHeight: 20, marginRight: 10 }}
-                            />
-                            <Text style={[
-                                styles.filterText,
-                                iconicTaxon === taxon.value && styles.filterTextSelected
-                            ]}>
-                                {taxon.label}
-                            </Text>
-
-                        </TouchableOpacity>
-                    ))}
-                </View>
-
-                <View style={styles.separator} />
-
-                {/* Show Section */}
-                <Text style={styles.sectionTitle}>Show</Text>
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 10, justifyContent: 'center' }}>
-                    {SHOW_OPTIONS.map((option) => (
-                        <TouchableOpacity
-                            key={option.label}
-                            style={[
-                                styles.filterOption,
-                                showOptions.includes(option.value) && styles.filterOptionSelected
-                            ]}
-                            onPress={() => {
-                                if (showOptions.includes(option.value))
-                                    setShowOptions(showOptions.filter(value => value !== option.value));
-                                else
-                                    setShowOptions([...showOptions, option.value]);
-                            }}
-                        >
-                            <Text style={[
-                                styles.filterText,
-                                showOptions.includes(option.value) && styles.filterTextSelected
-                            ]}>
-                                {option.label}
-                            </Text>
-
-                        </TouchableOpacity>
-                    ))}
-                </View>
-
-                <View style={styles.separator} />
-
-                {/* Rank Section */}
-                <Text style={styles.sectionTitle}>Rank</Text>
-                <View style={styles.rowContainer}>
-                    <View style={styles.rankColumn}>
-                        <Text style={styles.subSectionTitle}>High</Text>
-                        <TouchableOpacity
-                            style={[styles.dropdownTrigger, styles.rankDropdownTrigger, hrank && styles.filterOptionSelected]}
-                            onPress={() => setActiveDropdown('high')}
-                        >
-                            <Text style={[styles.dropdownValue, hrank && styles.filterTextSelected]}>
-                                {hrank ? RANKS.find(r => r.value === hrank)?.label : 'High'}
-                            </Text>
-                        </TouchableOpacity>
+                    {/* Quality Grade Section */}
+                    <Text style={styles.sectionTitle}>Quality Grade</Text>
+                    <View style={styles.rowContainer}>
+                        {QUALITY_GRADES.map((grade) => {
+                            const isSelected = qualityGrades.includes(grade.value);
+                            return (
+                                <TouchableOpacity
+                                    key={grade.value}
+                                    style={[styles.checkboxCard, isSelected && styles.filterOptionSelected]}
+                                    onPress={() => toggleQualityGrade(grade.value)}
+                                >
+                                    {/* Updated to a square box with a checkmark */}
+                                    <View style={[styles.checkboxBox, isSelected && styles.checkboxBoxSelected]}>
+                                        {isSelected && <Text style={styles.checkmark}>✓</Text>}
+                                    </View>
+                                    <Text style={[styles.filterText, isSelected && styles.filterTextSelected]}>
+                                        {grade.label}
+                                    </Text>
+                                </TouchableOpacity>
+                            );
+                        })}
                     </View>
 
-                    <View style={styles.rankColumn}>
-                        <Text style={styles.subSectionTitle}>Low</Text>
-                        <TouchableOpacity
-                            style={[styles.dropdownTrigger, styles.rankDropdownTrigger, lrank && styles.filterOptionSelected]}
-                            onPress={() => setActiveDropdown('low')}
-                        >
-                            <Text style={[styles.dropdownValue, lrank && styles.filterTextSelected]}>
-                                {lrank ? RANKS.find(r => r.value === lrank)?.label : 'Low'}
-                            </Text>
-                        </TouchableOpacity>
-                    </View>
-                </View>
-                {/* Rank Selection Modal */}
-                <Modal
-                    visible={activeDropdown === 'high' || activeDropdown === 'low'}
-                    animationType="slide"
-                    transparent={true}
-                >
-                    <View style={styles.modalOverlay}>
-                        <View style={styles.modalContent}>
-                            <Text style={styles.modalTitle}>
-                                Select {activeDropdown === 'high' ? 'High' : 'Low'} Rank
-                            </Text>
+                    <View style={styles.separator} />
 
-                            {/* Option to clear/reset */}
+                    {/* Iconic Taxa Section */}
+                    <Text style={styles.sectionTitle}>Categories</Text>
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 10, justifyContent: 'center' }}>
+                        {ICONIC_TAXA.map((taxon) => (
                             <TouchableOpacity
-                                style={styles.rankOption}
+                                key={taxon.label}
+                                style={[
+                                    styles.filterOption,
+                                    iconicTaxon === taxon.value && styles.filterOptionSelected
+                                ]}
                                 onPress={() => {
-                                    if (activeDropdown === 'high') setHrank('');
-                                    if (activeDropdown === 'low') setLrank('');
-                                    setActiveDropdown(null);
+                                    if (iconicTaxon === taxon.value)
+                                        setIconicTaxon('');
+                                    else
+                                        setIconicTaxon(taxon.value);
                                 }}
                             >
-                                <Text style={[styles.rankText, { color: '#888', fontStyle: 'italic' }]}>
-                                    None (Default)
+
+                                <img
+                                    src={taxon.link}
+                                    style={{ maxWidth: 20, maxHeight: 20, marginRight: 10 }}
+                                />
+                                <Text style={[
+                                    styles.filterText,
+                                    iconicTaxon === taxon.value && styles.filterTextSelected
+                                ]}>
+                                    {taxon.label}
+                                </Text>
+
+                            </TouchableOpacity>
+                        ))}
+                    </View>
+
+                    <View style={styles.separator} />
+
+                    {/* Show Section */}
+                    <Text style={styles.sectionTitle}>Show</Text>
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 10, justifyContent: 'center' }}>
+                        {SHOW_OPTIONS.map((option) => (
+                            <TouchableOpacity
+                                key={option.label}
+                                style={[
+                                    styles.filterOption,
+                                    showOptions.includes(option.value) && styles.filterOptionSelected
+                                ]}
+                                onPress={() => {
+                                    if (showOptions.includes(option.value))
+                                        setShowOptions(showOptions.filter(value => value !== option.value));
+                                    else
+                                        setShowOptions([...showOptions, option.value]);
+                                }}
+                            >
+                                <Text style={[
+                                    styles.filterText,
+                                    showOptions.includes(option.value) && styles.filterTextSelected
+                                ]}>
+                                    {option.label}
+                                </Text>
+
+                            </TouchableOpacity>
+                        ))}
+                    </View>
+
+                    <View style={styles.separator} />
+
+                    {/* Rank Section */}
+                    <Text style={styles.sectionTitle}>Rank</Text>
+                    <View style={styles.rowContainer}>
+                        <View style={styles.rankColumn}>
+                            <Text style={styles.subSectionTitle}>High</Text>
+                            <TouchableOpacity
+                                style={[styles.dropdownTrigger, styles.rankDropdownTrigger, hrank && styles.filterOptionSelected]}
+                                onPress={() => setActiveDropdown('high')}
+                            >
+                                <Text style={[styles.dropdownValue, hrank && styles.filterTextSelected]}>
+                                    {hrank ? RANKS.find(r => r.value === hrank)?.label : 'High'}
                                 </Text>
                             </TouchableOpacity>
+                        </View>
 
-                            <ScrollView style={{ maxHeight: 300 }}>
-                                {RANKS.map((rank) => (
-                                    <TouchableOpacity
-                                        key={rank.value}
-                                        style={styles.rankOption}
-                                        onPress={() => {
-                                            if (activeDropdown === 'high') setHrank(rank.value);
-                                            if (activeDropdown === 'low') setLrank(rank.value);
-                                            setActiveDropdown(null);
-                                        }}
-                                    >
-                                        <Text style={styles.rankText}>{rank.label}</Text>
-                                    </TouchableOpacity>
-                                ))}
-                            </ScrollView>
-
+                        <View style={styles.rankColumn}>
+                            <Text style={styles.subSectionTitle}>Low</Text>
                             <TouchableOpacity
-                                style={styles.closeModalButton}
-                                onPress={() => setActiveDropdown(null)}
+                                style={[styles.dropdownTrigger, styles.rankDropdownTrigger, lrank && styles.filterOptionSelected]}
+                                onPress={() => setActiveDropdown('low')}
                             >
-                                <Text style={{ color: 'white', fontWeight: 'bold' }}>Cancel</Text>
+                                <Text style={[styles.dropdownValue, lrank && styles.filterTextSelected]}>
+                                    {lrank ? RANKS.find(r => r.value === lrank)?.label : 'Low'}
+                                </Text>
                             </TouchableOpacity>
                         </View>
                     </View>
-                </Modal>
-
-                <View style={styles.separator} />
-
-                {/* Sort By Section */}
-                <Text style={styles.sectionTitle}>Sort By</Text>
-                <View style={styles.rowContainer}>
-                    {/* Sort By Trigger */}
-                    <TouchableOpacity
-                        style={[styles.dropdownTrigger, sortBy && styles.filterOptionSelected]}
-                        onPress={() => setActiveDropdown('sortBy')}
+                    {/* Rank Selection Modal */}
+                    <Modal
+                        visible={activeDropdown === 'high' || activeDropdown === 'low'}
+                        animationType="slide"
+                        transparent={true}
                     >
-                        <Text style={[styles.dropdownValue, sortBy && styles.filterTextSelected]}>
-                            {sortBy ? SORT_OPTIONS.find(r => r.value === sortBy)?.label : 'Date Added'}
-                        </Text>
-                    </TouchableOpacity>
-
-                    {/* Sort Order Trigger */}
-                    <TouchableOpacity
-                        style={[styles.dropdownTrigger, sortOrder && !(sortOrder == 'desc' && !sortBy) && styles.filterOptionSelected]}
-                        onPress={() => setActiveDropdown('sortOrder')}
-                    >
-                        <Text style={[styles.dropdownValue, sortOrder && !(sortOrder == 'desc' && !sortBy) && styles.filterTextSelected]}>
-                            {sortOrder === 'asc' ? 'Ascending' : sortOrder === 'desc' ? 'Descending' : 'None'}
-                        </Text>
-                    </TouchableOpacity>
-                </View>
-                {/* Sort Selection Modal */}
-                <Modal
-                    visible={activeDropdown === 'sortBy' || activeDropdown === 'sortOrder'}
-                    animationType="slide"
-                    transparent={true}
-                >
-                    <View style={styles.modalOverlay}>
-                        <View style={styles.modalContent}>
-                            <Text style={styles.modalTitle}>
-                                {activeDropdown === 'sortBy' ? 'Sort By' : 'Sort Order'}
-                            </Text>
-
-                            {/* Option to clear/reset */}
-                            <TouchableOpacity
-                                style={styles.rankOption}
-                                onPress={() => {
-                                    if (activeDropdown === 'sortBy') setSortBy('');
-                                    if (activeDropdown === 'sortOrder') setSortOrder('');
-                                    setActiveDropdown(null);
-                                }}
-                            >
-                                <Text style={[styles.rankText, { color: '#888', fontStyle: 'italic' }]}>
-                                    None (Default)
+                        <View style={styles.modalOverlay}>
+                            <View style={styles.modalContent}>
+                                <Text style={styles.modalTitle}>
+                                    Select {activeDropdown === 'high' ? 'High' : 'Low'} Rank
                                 </Text>
-                            </TouchableOpacity>
 
-                            <ScrollView style={{ maxHeight: 300 }}>
-                                {(activeDropdown === 'sortOrder' ? SORT_ORDER_OPTIONS : SORT_OPTIONS).map((sort) => (
-                                    <TouchableOpacity
-                                        key={sort.value}
-                                        style={styles.rankOption}
-                                        onPress={() => {
-                                            if (activeDropdown === 'sortBy') setSortBy(sort.value);
-                                            if (activeDropdown === 'sortOrder') setSortOrder(sort.value);
-                                            setActiveDropdown(null);
-                                        }}
-                                    >
-                                        <Text style={styles.rankText}>{sort.label}</Text>
-                                    </TouchableOpacity>
-                                ))}
-                            </ScrollView>
+                                {/* Option to clear/reset */}
+                                <TouchableOpacity
+                                    style={styles.rankOption}
+                                    onPress={() => {
+                                        if (activeDropdown === 'high') setHrank('');
+                                        if (activeDropdown === 'low') setLrank('');
+                                        setActiveDropdown(null);
+                                    }}
+                                >
+                                    <Text style={[styles.rankText, { color: '#888', fontStyle: 'italic' }]}>
+                                        None (Default)
+                                    </Text>
+                                </TouchableOpacity>
 
-                            <TouchableOpacity
-                                style={styles.closeModalButton}
-                                onPress={() => setActiveDropdown(null)}
-                            >
-                                <Text style={{ color: 'white', fontWeight: 'bold' }}>Cancel</Text>
-                            </TouchableOpacity>
+                                <ScrollView style={{ maxHeight: 300 }}>
+                                    {RANKS.map((rank) => (
+                                        <TouchableOpacity
+                                            key={rank.value}
+                                            style={styles.rankOption}
+                                            onPress={() => {
+                                                if (activeDropdown === 'high') setHrank(rank.value);
+                                                if (activeDropdown === 'low') setLrank(rank.value);
+                                                setActiveDropdown(null);
+                                            }}
+                                        >
+                                            <Text style={styles.rankText}>{rank.label}</Text>
+                                        </TouchableOpacity>
+                                    ))}
+                                </ScrollView>
+
+                                <TouchableOpacity
+                                    style={styles.closeModalButton}
+                                    onPress={() => setActiveDropdown(null)}
+                                >
+                                    <Text style={{ color: 'white', fontWeight: 'bold' }}>Cancel</Text>
+                                </TouchableOpacity>
+                            </View>
                         </View>
-                    </View>
-                </Modal>
+                    </Modal>
 
-                <View style={styles.separator} />
+                    <View style={styles.separator} />
 
-                {/* Annotations Section */}
-                <Text style={styles.sectionTitle}>Annotations</Text>
-                <Text style={styles.subSectionTitle}>With Annotations</Text>
-                <View style={styles.rowContainer}>
-                    {/* With Annotation Trigger */}
-                    <TouchableOpacity
-                        style={[styles.dropdownTrigger, withAnnotation && styles.filterOptionSelected]}
-                        onPress={() => setActiveDropdown('withAnnotation')}
-                    >
-                        <Text style={[styles.dropdownValue, withAnnotation && styles.filterTextSelected]}>
-                            {withAnnotation ? ANNOTATION_OPTIONS.find(r => r.value === withAnnotation)?.label : 'With Annotation'}
-                        </Text>
-                    </TouchableOpacity>
-
-                    {/* With Annotation Value Trigger */}
-                    <TouchableOpacity
-                        style={[styles.dropdownTrigger, withAnnotationValue && styles.filterOptionSelected]}
-                        onPress={() => setActiveDropdown('withAnnotationValue')}
-                    >
-                        <Text style={[styles.dropdownValue, withAnnotationValue && styles.filterTextSelected]}>
-                            {withAnnotationValue ? ANNOTATION_VALUE_OPTIONS.find(r => r.value === withAnnotationValue)?.label : 'Any'}
-                        </Text>
-                    </TouchableOpacity>
-                </View>
-                {/* With Annotation Modal */}
-                <Modal
-                    visible={activeDropdown === 'withAnnotation' || activeDropdown === 'withAnnotationValue'}
-                    animationType="slide"
-                    transparent={true}
-                >
-                    <View style={styles.modalOverlay}>
-                        <View style={styles.modalContent}>
-                            <Text style={styles.modalTitle}>
-                                {activeDropdown === 'withAnnotation' ? 'With Annotation' : 'With Annotation Value'}
+                    {/* Sort By Section */}
+                    <Text style={styles.sectionTitle}>Sort By</Text>
+                    <View style={styles.rowContainer}>
+                        {/* Sort By Trigger */}
+                        <TouchableOpacity
+                            style={[styles.dropdownTrigger, sortBy && styles.filterOptionSelected]}
+                            onPress={() => setActiveDropdown('sortBy')}
+                        >
+                            <Text style={[styles.dropdownValue, sortBy && styles.filterTextSelected]}>
+                                {sortBy ? SORT_OPTIONS.find(r => r.value === sortBy)?.label : 'Date Added'}
                             </Text>
+                        </TouchableOpacity>
 
-                            {/* Option to clear/reset */}
-                            <TouchableOpacity
-                                style={styles.rankOption}
-                                onPress={() => {
-                                    if (activeDropdown === 'withAnnotation') setWithAnnotation('');
-                                    if (activeDropdown === 'withAnnotationValue') setWithAnnotationValue('');
-                                    setActiveDropdown(null);
-                                }}
-                            >
-                                <Text style={[styles.rankText, { color: '#888', fontStyle: 'italic' }]}>
-                                    None (Default)
-                                </Text>
-                            </TouchableOpacity>
-
-                            <ScrollView style={{ maxHeight: 300 }}>
-                                {/* only ones where the value option parent is the current annotation value */}
-                                {(activeDropdown === 'withAnnotationValue' ? ANNOTATION_VALUE_OPTIONS.filter(option => option.parent === withAnnotation) : ANNOTATION_OPTIONS).map((sort) => (
-                                    <TouchableOpacity
-                                        key={sort.value}
-                                        style={styles.rankOption}
-                                        onPress={() => {
-                                            if (activeDropdown === 'withAnnotation') setWithAnnotation(sort.value);
-                                            if (activeDropdown === 'withAnnotationValue') setWithAnnotationValue(sort.value);
-                                            setActiveDropdown(null);
-                                        }}
-                                    >
-                                        <Text style={styles.rankText}>{sort.label}</Text>
-                                    </TouchableOpacity>
-                                ))}
-                            </ScrollView>
-
-                            <TouchableOpacity
-                                style={styles.closeModalButton}
-                                onPress={() => setActiveDropdown(null)}
-                            >
-                                <Text style={{ color: 'white', fontWeight: 'bold' }}>Cancel</Text>
-                            </TouchableOpacity>
-                        </View>
-                    </View>
-                </Modal>
-
-                <Text style={styles.subSectionTitle}>Without Annotations</Text>
-                <View style={styles.rowContainer}>
-                    {/* Without Annotation Trigger */}
-                    <TouchableOpacity
-                        style={[styles.dropdownTrigger, withoutAnnotation && styles.filterOptionSelected]}
-                        onPress={() => setActiveDropdown('withoutAnnotation')}
-                    >
-                        <Text style={[styles.dropdownValue, withoutAnnotation && styles.filterTextSelected]}>
-                            {withoutAnnotation ? ANNOTATION_OPTIONS.find(r => r.value === withoutAnnotation)?.label : 'Without Annotation'}
-                        </Text>
-                    </TouchableOpacity>
-
-                    {/* Without Annotation Value Trigger */}
-                    <TouchableOpacity
-                        style={[styles.dropdownTrigger, withoutAnnotationValue && styles.filterOptionSelected]}
-                        onPress={() => setActiveDropdown('withoutAnnotationValue')}
-                    >
-                        <Text style={[styles.dropdownValue, withoutAnnotationValue && styles.filterTextSelected]}>
-                            {withoutAnnotationValue ? ANNOTATION_VALUE_OPTIONS.find(r => r.value === withoutAnnotationValue)?.label : 'Any'}
-                        </Text>
-                    </TouchableOpacity>
-                </View>
-                {/* Without Annotation Modal */}
-                <Modal
-                    visible={activeDropdown === 'withoutAnnotation' || activeDropdown === 'withoutAnnotationValue'}
-                    animationType="slide"
-                    transparent={true}
-                >
-                    <View style={styles.modalOverlay}>
-                        <View style={styles.modalContent}>
-                            <Text style={styles.modalTitle}>
-                                {activeDropdown === 'withoutAnnotation' ? 'Without Annotation' : 'Without Annotation Value'}
+                        {/* Sort Order Trigger */}
+                        <TouchableOpacity
+                            style={[styles.dropdownTrigger, sortOrder && !(sortOrder == 'desc' && !sortBy) && styles.filterOptionSelected]}
+                            onPress={() => setActiveDropdown('sortOrder')}
+                        >
+                            <Text style={[styles.dropdownValue, sortOrder && !(sortOrder == 'desc' && !sortBy) && styles.filterTextSelected]}>
+                                {sortOrder === 'asc' ? 'Ascending' : sortOrder === 'desc' ? 'Descending' : 'None'}
                             </Text>
-
-                            {/* Option to clear/reset */}
-                            <TouchableOpacity
-                                style={styles.rankOption}
-                                onPress={() => {
-                                    if (activeDropdown === 'withoutAnnotation') setWithoutAnnotation('');
-                                    if (activeDropdown === 'withoutAnnotationValue') setWithoutAnnotationValue('');
-                                    setActiveDropdown(null);
-                                }}
-                            >
-                                <Text style={[styles.rankText, { color: '#888', fontStyle: 'italic' }]}>
-                                    None (Default)
-                                </Text>
-                            </TouchableOpacity>
-
-                            <ScrollView style={{ maxHeight: 300 }}>
-                                {/* only ones where the value option parent is the current annotation value */}
-                                {(activeDropdown === 'withoutAnnotationValue' ? ANNOTATION_VALUE_OPTIONS.filter(option => option.parent === withoutAnnotation) : ANNOTATION_OPTIONS).map((sort) => (
-                                    <TouchableOpacity
-                                        key={sort.value}
-                                        style={styles.rankOption}
-                                        onPress={() => {
-                                            if (activeDropdown === 'withoutAnnotation') setWithoutAnnotation(sort.value);
-                                            if (activeDropdown === 'withoutAnnotationValue') setWithoutAnnotationValue(sort.value);
-                                            setActiveDropdown(null);
-                                        }}
-                                    >
-                                        <Text style={styles.rankText}>{sort.label}</Text>
-                                    </TouchableOpacity>
-                                ))}
-                            </ScrollView>
-
-                            <TouchableOpacity
-                                style={styles.closeModalButton}
-                                onPress={() => setActiveDropdown(null)}
-                            >
-                                <Text style={{ color: 'white', fontWeight: 'bold' }}>Cancel</Text>
-                            </TouchableOpacity>
-                        </View>
+                        </TouchableOpacity>
                     </View>
-                </Modal>
+                    {/* Sort Selection Modal */}
+                    <Modal
+                        visible={activeDropdown === 'sortBy' || activeDropdown === 'sortOrder'}
+                        animationType="slide"
+                        transparent={true}
+                    >
+                        <View style={styles.modalOverlay}>
+                            <View style={styles.modalContent}>
+                                <Text style={styles.modalTitle}>
+                                    {activeDropdown === 'sortBy' ? 'Sort By' : 'Sort Order'}
+                                </Text>
 
-                {/* Start Button */}
-                <View style={styles.footer}>
-                    <TouchableOpacity style={styles.startButton} onPress={() => {
-                        // Construct the filter object for the API
-                        const newFilters = {};
-                        if (iconicTaxon && iconicTaxon !== 'Unknown') newFilters.iconic_taxa = iconicTaxon;
+                                {/* Option to clear/reset */}
+                                <TouchableOpacity
+                                    style={styles.rankOption}
+                                    onPress={() => {
+                                        if (activeDropdown === 'sortBy') setSortBy('');
+                                        if (activeDropdown === 'sortOrder') setSortOrder('');
+                                        setActiveDropdown(null);
+                                    }}
+                                >
+                                    <Text style={[styles.rankText, { color: '#888', fontStyle: 'italic' }]}>
+                                        None (Default)
+                                    </Text>
+                                </TouchableOpacity>
 
-                        // Joins multiple selections with a comma (e.g., "needs_id,research_grade")
-                        if (qualityGrades.length > 0) {
-                            newFilters.quality_grade = qualityGrades.join(',');
-                        }
+                                <ScrollView style={{ maxHeight: 300 }}>
+                                    {(activeDropdown === 'sortOrder' ? SORT_ORDER_OPTIONS : SORT_OPTIONS).map((sort) => (
+                                        <TouchableOpacity
+                                            key={sort.value}
+                                            style={styles.rankOption}
+                                            onPress={() => {
+                                                if (activeDropdown === 'sortBy') setSortBy(sort.value);
+                                                if (activeDropdown === 'sortOrder') setSortOrder(sort.value);
+                                                setActiveDropdown(null);
+                                            }}
+                                        >
+                                            <Text style={styles.rankText}>{sort.label}</Text>
+                                        </TouchableOpacity>
+                                    ))}
+                                </ScrollView>
 
-                        // 'captive' can only be casual quality grade
-                        if (showOptions.length > 0) {
-                            showOptions.forEach(option => {
-                                newFilters[option] = true;
-                                if (option === 'captive')
-                                    newFilters.quality_grade = 'casual';
-                            });
-                        }
+                                <TouchableOpacity
+                                    style={styles.closeModalButton}
+                                    onPress={() => setActiveDropdown(null)}
+                                >
+                                    <Text style={{ color: 'white', fontWeight: 'bold' }}>Cancel</Text>
+                                </TouchableOpacity>
+                            </View>
+                        </View>
+                    </Modal>
 
-                        if (hrank) newFilters.hrank = hrank;
-                        if (lrank) newFilters.lrank = lrank;
+                    <View style={styles.separator} />
 
-                        if (sortBy) newFilters.order_by = sortBy;
-                        if (sortOrder && sortOrder !== 'desc') newFilters.order = sortOrder;
+                    {/* Annotations Section */}
+                    <Text style={styles.sectionTitle}>Annotations</Text>
+                    <Text style={styles.subSectionTitle}>With Annotations</Text>
+                    <View style={styles.rowContainer}>
+                        {/* With Annotation Trigger */}
+                        <TouchableOpacity
+                            style={[styles.dropdownTrigger, withAnnotation && styles.filterOptionSelected]}
+                            onPress={() => setActiveDropdown('withAnnotation')}
+                        >
+                            <Text style={[styles.dropdownValue, withAnnotation && styles.filterTextSelected]}>
+                                {withAnnotation ? ANNOTATION_OPTIONS.find(r => r.value === withAnnotation)?.label : 'With Annotation'}
+                            </Text>
+                        </TouchableOpacity>
 
-                        if (withAnnotation) newFilters.term_id = withAnnotation;
-                        if (withAnnotationValue) newFilters.term_value_id = withAnnotationValue;
+                        {/* With Annotation Value Trigger */}
+                        <TouchableOpacity
+                            style={[styles.dropdownTrigger, withAnnotationValue && styles.filterOptionSelected]}
+                            onPress={() => setActiveDropdown('withAnnotationValue')}
+                        >
+                            <Text style={[styles.dropdownValue, withAnnotationValue && styles.filterTextSelected]}>
+                                {withAnnotationValue ? ANNOTATION_VALUE_OPTIONS.find(r => r.value === withAnnotationValue)?.label : 'Any'}
+                            </Text>
+                        </TouchableOpacity>
+                    </View>
+                    {/* With Annotation Modal */}
+                    <Modal
+                        visible={activeDropdown === 'withAnnotation' || activeDropdown === 'withAnnotationValue'}
+                        animationType="slide"
+                        transparent={true}
+                    >
+                        <View style={styles.modalOverlay}>
+                            <View style={styles.modalContent}>
+                                <Text style={styles.modalTitle}>
+                                    {activeDropdown === 'withAnnotation' ? 'With Annotation' : 'With Annotation Value'}
+                                </Text>
 
-                        if (withoutAnnotation) newFilters.without_term_id = withoutAnnotation;
-                        if (withoutAnnotationValue) newFilters.without_term_value_id = withoutAnnotationValue;
+                                {/* Option to clear/reset */}
+                                <TouchableOpacity
+                                    style={styles.rankOption}
+                                    onPress={() => {
+                                        if (activeDropdown === 'withAnnotation') setWithAnnotation('');
+                                        if (activeDropdown === 'withAnnotationValue') setWithAnnotationValue('');
+                                        setActiveDropdown(null);
+                                    }}
+                                >
+                                    <Text style={[styles.rankText, { color: '#888', fontStyle: 'italic' }]}>
+                                        None (Default)
+                                    </Text>
+                                </TouchableOpacity>
 
-                        // Pass them back to index.tsx
-                        onApply(newFilters);
-                    }}>
-                        <Text style={{ color: 'white', fontSize: 16, fontWeight: 'bold' }}>Identify</Text>
-                    </TouchableOpacity>
-                </View>
+                                <ScrollView style={{ maxHeight: 300 }}>
+                                    {/* only ones where the value option parent is the current annotation value */}
+                                    {(activeDropdown === 'withAnnotationValue' ? ANNOTATION_VALUE_OPTIONS.filter(option => option.parent === withAnnotation) : ANNOTATION_OPTIONS).map((sort) => (
+                                        <TouchableOpacity
+                                            key={sort.value}
+                                            style={styles.rankOption}
+                                            onPress={() => {
+                                                if (activeDropdown === 'withAnnotation') setWithAnnotation(sort.value);
+                                                if (activeDropdown === 'withAnnotationValue') setWithAnnotationValue(sort.value);
+                                                setActiveDropdown(null);
+                                            }}
+                                        >
+                                            <Text style={styles.rankText}>{sort.label}</Text>
+                                        </TouchableOpacity>
+                                    ))}
+                                </ScrollView>
+
+                                <TouchableOpacity
+                                    style={styles.closeModalButton}
+                                    onPress={() => setActiveDropdown(null)}
+                                >
+                                    <Text style={{ color: 'white', fontWeight: 'bold' }}>Cancel</Text>
+                                </TouchableOpacity>
+                            </View>
+                        </View>
+                    </Modal>
+
+                    <Text style={styles.subSectionTitle}>Without Annotations</Text>
+                    <View style={styles.rowContainer}>
+                        {/* Without Annotation Trigger */}
+                        <TouchableOpacity
+                            style={[styles.dropdownTrigger, withoutAnnotation && styles.filterOptionSelected]}
+                            onPress={() => setActiveDropdown('withoutAnnotation')}
+                        >
+                            <Text style={[styles.dropdownValue, withoutAnnotation && styles.filterTextSelected]}>
+                                {withoutAnnotation ? ANNOTATION_OPTIONS.find(r => r.value === withoutAnnotation)?.label : 'Without Annotation'}
+                            </Text>
+                        </TouchableOpacity>
+
+                        {/* Without Annotation Value Trigger */}
+                        <TouchableOpacity
+                            style={[styles.dropdownTrigger, withoutAnnotationValue && styles.filterOptionSelected]}
+                            onPress={() => setActiveDropdown('withoutAnnotationValue')}
+                        >
+                            <Text style={[styles.dropdownValue, withoutAnnotationValue && styles.filterTextSelected]}>
+                                {withoutAnnotationValue ? ANNOTATION_VALUE_OPTIONS.find(r => r.value === withoutAnnotationValue)?.label : 'Any'}
+                            </Text>
+                        </TouchableOpacity>
+                    </View>
+                    {/* Without Annotation Modal */}
+                    <Modal
+                        visible={activeDropdown === 'withoutAnnotation' || activeDropdown === 'withoutAnnotationValue'}
+                        animationType="slide"
+                        transparent={true}
+                    >
+                        <View style={styles.modalOverlay}>
+                            <View style={styles.modalContent}>
+                                <Text style={styles.modalTitle}>
+                                    {activeDropdown === 'withoutAnnotation' ? 'Without Annotation' : 'Without Annotation Value'}
+                                </Text>
+
+                                {/* Option to clear/reset */}
+                                <TouchableOpacity
+                                    style={styles.rankOption}
+                                    onPress={() => {
+                                        if (activeDropdown === 'withoutAnnotation') setWithoutAnnotation('');
+                                        if (activeDropdown === 'withoutAnnotationValue') setWithoutAnnotationValue('');
+                                        setActiveDropdown(null);
+                                    }}
+                                >
+                                    <Text style={[styles.rankText, { color: '#888', fontStyle: 'italic' }]}>
+                                        None (Default)
+                                    </Text>
+                                </TouchableOpacity>
+
+                                <ScrollView style={{ maxHeight: 300 }}>
+                                    {/* only ones where the value option parent is the current annotation value */}
+                                    {(activeDropdown === 'withoutAnnotationValue' ? ANNOTATION_VALUE_OPTIONS.filter(option => option.parent === withoutAnnotation) : ANNOTATION_OPTIONS).map((sort) => (
+                                        <TouchableOpacity
+                                            key={sort.value}
+                                            style={styles.rankOption}
+                                            onPress={() => {
+                                                if (activeDropdown === 'withoutAnnotation') setWithoutAnnotation(sort.value);
+                                                if (activeDropdown === 'withoutAnnotationValue') setWithoutAnnotationValue(sort.value);
+                                                setActiveDropdown(null);
+                                            }}
+                                        >
+                                            <Text style={styles.rankText}>{sort.label}</Text>
+                                        </TouchableOpacity>
+                                    ))}
+                                </ScrollView>
+
+                                <TouchableOpacity
+                                    style={styles.closeModalButton}
+                                    onPress={() => setActiveDropdown(null)}
+                                >
+                                    <Text style={{ color: 'white', fontWeight: 'bold' }}>Cancel</Text>
+                                </TouchableOpacity>
+                            </View>
+                        </View>
+                    </Modal>
+
+                    {/* Start Button */}
+                    <View style={styles.footer}>
+                        <TouchableOpacity style={styles.startButton} onPress={() => {
+                            // Construct the filter object for the API
+                            const newFilters = {};
+                            if (iconicTaxon && iconicTaxon !== 'Unknown') newFilters.iconic_taxa = iconicTaxon;
+
+                            // Joins multiple selections with a comma (e.g., "needs_id,research_grade")
+                            if (qualityGrades.length > 0) {
+                                newFilters.quality_grade = qualityGrades.join(',');
+                            }
+
+                            // 'captive' can only be casual quality grade
+                            if (showOptions.length > 0) {
+                                showOptions.forEach(option => {
+                                    newFilters[option] = true;
+                                    if (option === 'captive')
+                                        newFilters.quality_grade = 'casual';
+                                });
+                            }
+
+                            if (hrank) newFilters.hrank = hrank;
+                            if (lrank) newFilters.lrank = lrank;
+
+                            if (sortBy) newFilters.order_by = sortBy;
+                            if (sortOrder && sortOrder !== 'desc') newFilters.order = sortOrder;
+
+                            if (withAnnotation) newFilters.term_id = withAnnotation;
+                            if (withAnnotationValue) newFilters.term_value_id = withAnnotationValue;
+
+                            if (withoutAnnotation) newFilters.without_term_id = withoutAnnotation;
+                            if (withoutAnnotationValue) newFilters.without_term_value_id = withoutAnnotationValue;
+
+                            // Pass them back to index.tsx
+                            onApply(newFilters);
+                        }}>
+                            <Text style={{ color: 'white', fontSize: 16, fontWeight: 'bold' }}>Identify</Text>
+                        </TouchableOpacity>
+                    </View>
                 </View>
             </ScrollView>
             <View pointerEvents="box-none" style={styles.headerContainer}>
