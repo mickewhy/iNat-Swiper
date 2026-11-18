@@ -169,9 +169,36 @@ export default function FiltersScreen({ initialFilters, onApply, onCancel }) {
         }
     };
 
+    const applyFilters = () => {
+        const newFilters = {};
+        if (iconicTaxon && iconicTaxon !== 'Unknown') newFilters.iconic_taxa = iconicTaxon;
+
+        if (qualityGrades.length > 0) {
+            newFilters.quality_grade = qualityGrades.join(',');
+        }
+
+        if (showOptions.length > 0) {
+            showOptions.forEach(option => {
+                newFilters[option] = true;
+                if (option === 'captive') newFilters.quality_grade = 'casual';
+            });
+        }
+
+        if (hrank) newFilters.hrank = hrank;
+        if (lrank) newFilters.lrank = lrank;
+        if (sortBy) newFilters.order_by = sortBy;
+        if (sortOrder && sortOrder !== 'desc') newFilters.order = sortOrder;
+        if (withAnnotation) newFilters.term_id = withAnnotation;
+        if (withAnnotationValue) newFilters.term_value_id = withAnnotationValue;
+        if (withoutAnnotation) newFilters.without_term_id = withoutAnnotation;
+        if (withoutAnnotationValue) newFilters.without_term_value_id = withoutAnnotationValue;
+
+        onApply(newFilters);
+    };
+
     return (
         <View style={styles.screen}>
-            <ScrollView style={styles.scrollArea}>
+            <ScrollView style={styles.scrollArea} contentContainerStyle={styles.scrollContent}>
                 <View style={styles.container}>
                     {/* Quality Grade Section */}
                     <Text style={styles.sectionTitle}>Quality Grade</Text>
@@ -573,47 +600,17 @@ export default function FiltersScreen({ initialFilters, onApply, onCancel }) {
                         </View>
                     </Modal>
 
-                    {/* Start Button */}
-                    <View style={styles.footer}>
-                        <TouchableOpacity style={styles.startButton} onPress={() => {
-                            // Construct the filter object for the API
-                            const newFilters = {};
-                            if (iconicTaxon && iconicTaxon !== 'Unknown') newFilters.iconic_taxa = iconicTaxon;
-
-                            // Joins multiple selections with a comma (e.g., "needs_id,research_grade")
-                            if (qualityGrades.length > 0) {
-                                newFilters.quality_grade = qualityGrades.join(',');
-                            }
-
-                            // 'captive' can only be casual quality grade
-                            if (showOptions.length > 0) {
-                                showOptions.forEach(option => {
-                                    newFilters[option] = true;
-                                    if (option === 'captive')
-                                        newFilters.quality_grade = 'casual';
-                                });
-                            }
-
-                            if (hrank) newFilters.hrank = hrank;
-                            if (lrank) newFilters.lrank = lrank;
-
-                            if (sortBy) newFilters.order_by = sortBy;
-                            if (sortOrder && sortOrder !== 'desc') newFilters.order = sortOrder;
-
-                            if (withAnnotation) newFilters.term_id = withAnnotation;
-                            if (withAnnotationValue) newFilters.term_value_id = withAnnotationValue;
-
-                            if (withoutAnnotation) newFilters.without_term_id = withoutAnnotation;
-                            if (withoutAnnotationValue) newFilters.without_term_value_id = withoutAnnotationValue;
-
-                            // Pass them back to index.tsx
-                            onApply(newFilters);
-                        }}>
-                            <Text style={{ color: 'white', fontSize: 16, fontWeight: 'bold' }}>Identify</Text>
-                        </TouchableOpacity>
-                    </View>
                 </View>
             </ScrollView>
+            <View style={styles.footer}>
+                <TouchableOpacity
+                    style={styles.startButton}
+                    onPress={applyFilters}
+                    accessibilityRole="button"
+                >
+                    <Text style={{ color: 'white', fontSize: 16, fontWeight: 'bold' }}>Identify</Text>
+                </TouchableOpacity>
+            </View>
             <View pointerEvents="box-none" style={styles.headerContainer}>
                 <TouchableOpacity
                     style={styles.cancelTopButton}
@@ -694,7 +691,13 @@ const styles = StyleSheet.create({
     filterText: { fontSize: 14, color: '#333', fontWeight: '500' },
     filterTextSelected: { color: 'white', fontWeight: 'bold' },
 
-    footer: { paddingTop: 20, paddingBottom: 20 },
+    scrollContent: { paddingBottom: 20 },
+    footer: {
+        paddingHorizontal: 20,
+        paddingTop: 10,
+        paddingBottom: 20,
+        backgroundColor: '#f5f5f5',
+    },
     startButton: { backgroundColor: '#74ac00', padding: 15, borderRadius: 100, alignItems: 'center' },
 
     dropdownTrigger: {
