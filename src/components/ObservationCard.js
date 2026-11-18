@@ -33,39 +33,41 @@ export default function ObservationCard({ observation }) {
 
   return (
     <View style={styles.card}>
-      {hasPhotos ? (
-        <Image
-          source={{ uri: getImageUrl(photos[photoIndex].url) }}
-          style={styles.image}
-        />
-      ) : (
-        <View style={styles.noImage}>
-          <Text>No image available</Text>
-        </View>
-      )}
-
-      {/* Invisible Tap Zones overlaying the image */}
-      <View style={styles.tapZones}>
-        <TouchableOpacity style={styles.leftZone} onPress={handlePressLeft} activeOpacity={1} />
-        <TouchableOpacity style={styles.rightZone} onPress={handlePressRight} activeOpacity={1} />
-      </View>
-
-      {/* Progress bar at the top for images */}
-      <View style={styles.indicatorContainer}>
-        {photos.map((_, index) => (
-          <View
-            key={index}
-            style={[
-              styles.indicator,
-              { backgroundColor: index === photoIndex ? '#74ac00' : 'rgba(255,255,255,0.75)' }
-            ]}
+      <View style={styles.photoFrame}>
+        {hasPhotos ? (
+          <Image
+            source={{ uri: getImageUrl(photos[photoIndex].url) }}
+            style={styles.image}
           />
-        ))}
+        ) : (
+          <View style={styles.noImage}>
+            <Text>No image available</Text>
+          </View>
+        )}
+
+        {/* Invisible Tap Zones overlaying the image */}
+        <View style={styles.tapZones}>
+          <TouchableOpacity style={styles.leftZone} onPress={handlePressLeft} activeOpacity={1} />
+          <TouchableOpacity style={styles.rightZone} onPress={handlePressRight} activeOpacity={1} />
+        </View>
+
+        {/* Progress bar at the top for images */}
+        <View style={styles.indicatorContainer}>
+          {photos.map((_, index) => (
+            <View
+              key={index}
+              style={[
+                styles.indicator,
+                { backgroundColor: index === photoIndex ? '#74ac00' : 'rgba(255,255,255,0.75)' }
+              ]}
+            />
+          ))}
+        </View>
       </View>
 
       {/* Observation details (bottom overlay) */}
       <View style={styles.details}>
-        <Text style={styles.speciesText}>
+        <Text style={styles.speciesText} numberOfLines={1} ellipsizeMode="tail">
           {titleCase(observation.taxon?.preferred_common_name) || titleCase(observation.taxon?.name) || titleCase(observation.species_guess) || "Unknown Species"}
         </Text>
         <Text style={styles.userText}>{observation.user?.login}</Text>
@@ -75,28 +77,40 @@ export default function ObservationCard({ observation }) {
 }
 
 const styles = StyleSheet.create({
-  card: { flex: 1, borderRadius: 12, overflow: 'hidden', backgroundColor: '#f5f5f5' },
+  card: {
+    width: '100%',
+    borderRadius: 12,
+    overflow: 'hidden',
+    backgroundColor: '#fff',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.3,
+    shadowRadius: 4,
+    elevation: 5,
+  },
+  photoFrame: {
+    width: '100%',
+    aspectRatio: 1,
+    position: 'relative',
+    backgroundColor: '#e8e8e8',
+  },
   image: { width: '100%', height: '100%', resizeMode: 'cover' },
   noImage: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#f5f5f5' },
 
-  // Tap zones split the screen exactly 50/50
   tapZones: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, flexDirection: 'row' },
   leftZone: { flex: 1 },
   rightZone: { flex: 1 },
 
-  // Styling for the photo progress indicators
   indicatorContainer: { position: 'absolute', top: 10, left: 10, right: 10, flexDirection: 'row', gap: 5 },
   indicator: { flex: 1, height: 4, borderRadius: 2 },
 
-  // Dark overlay box at the bottom so white text is readable
   details: {
-    position: 'absolute',
-    bottom: 0, left: 0, right: 0,
-    padding: 18,
-    backgroundColor: 'rgba(255,255,255,0.7)',
+    height: 80,
+    padding: 16,
+    backgroundColor: '#fff',
     borderTopWidth: 1,
     borderTopColor: '#e8e8e8',
   },
-  speciesText: { color: '#74ac00', fontSize: 25, fontWeight: 'bold' },
+  speciesText: { color: '#74ac00', fontSize: 22, fontWeight: 'bold', lineHeight: 26 },
   userText: { color: '#888', fontSize: 14, marginTop: 5, fontFamily: 'Georgia, serif' },
 });

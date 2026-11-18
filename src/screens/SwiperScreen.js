@@ -260,7 +260,11 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
                     onSwipedAll={handleSwipedAll}
                     cardIndex={0}
                     backgroundColor="transparent"
-                    stackSize={3}
+                    cardHorizontalMargin={20}
+                    cardVerticalMargin={120}
+                    stackSize={5}
+                    stackScale={6}
+                    stackSeparation={20}
                     disableBottomSwipe={true}
                     // disableTopSwipe={true}
                     horizontalThreshold={50}
@@ -325,7 +329,7 @@ const styles = StyleSheet.create({
     container: { flex: 1, backgroundColor: '#f5f5f5' },
     loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#f5f5f5' },
     loadingText: { color: '#333', fontSize: 16, marginTop: 12 },
-    cardContainer: { flex: 1, backgroundColor: 'transparent' },
+    cardContainer: { flex: 1, justifyContent: 'center', backgroundColor: 'transparent' },
     modalOverlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.45)' },
     modalContent: {
         backgroundColor: '#fff',
