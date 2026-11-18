@@ -19,12 +19,25 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
     const resumeAfterFetchRef = useRef(false);
     const swiperRef = useRef(null);
     const requestIdRef = useRef(0);
+    const mountedRef = useRef(false);
+    const resumeTimerRef = useRef(null);
 
     // State for the Modal and IDs
     const [modalVisible, setModalVisible] = useState(false);
     const [activeObs, setActiveObs] = useState(null);
     const [selectedTaxon, setSelectedTaxon] = useState(null);
     const [comment, setComment] = useState('');
+
+    useEffect(() => {
+        mountedRef.current = true;
+        return () => {
+            mountedRef.current = false;
+            requestIdRef.current += 1;
+            if (resumeTimerRef.current) {
+                clearTimeout(resumeTimerRef.current);
+            }
+        };
+    }, []);
 
     useEffect(() => {
         // If the filters prop changes, reset and fetch again
@@ -36,11 +49,14 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
         resumeAfterFetchRef.current = false;
         observationsRef.current = [];
         setupApp(requestId);
+        return () => {
+            requestIdRef.current += 1;
+        };
     }, [filters]);
 
     const setupApp = async (requestId) => {
         const savedToken = await AsyncStorage.getItem('iNatToken');
-        if (requestId !== requestIdRef.current) return;
+        if (!mountedRef.current || requestId !== requestIdRef.current) return;
         setToken(savedToken);
         if (savedToken) {
             fetchObservations(savedToken, 1, false, requestId);
@@ -64,7 +80,7 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
                 params: { reviewed: false, per_page: PAGE_SIZE, page, ...filters },
                 headers: { Authorization: apiToken } // Pass the token in the headers
             });
-            if (requestId !== requestIdRef.current) return;
+            if (!mountedRef.current || requestId !== requestIdRef.current) return;
 
             const results = response.data.results;
             hasMoreRef.current = results.length === PAGE_SIZE;
@@ -79,7 +95,12 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
                 if (resumeAfterFetchRef.current) {
                     resumeAfterFetchRef.current = false;
                     if (results.length > 0) {
-                        setTimeout(() => swiperRef.current?.jumpToCardIndex(firstNewCardIndex), 0);
+                        resumeTimerRef.current = setTimeout(() => {
+                            if (mountedRef.current && requestId === requestIdRef.current) {
+                                swiperRef.current?.jumpToCardIndex(firstNewCardIndex);
+                            }
+                            resumeTimerRef.current = null;
+                        }, 0);
                     }
                 }
             } else {
@@ -89,7 +110,7 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
         } catch (error) {
             console.error("Error fetching observations:", error);
         } finally {
-            if (requestId === requestIdRef.current) {
+            if (mountedRef.current && requestId === requestIdRef.current) {
                 if (!append) setLoading(false);
                 if (append) fetchingMoreRef.current = false;
             }
@@ -167,7 +188,7 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
             );
 
             console.log(`Successfully identified ${activeObs.id} as ${selectedTaxon.name}`);
-            setModalVisible(false);
+            if (mountedRef.current) setModalVisible(false);
         } catch (error) {
             console.error("Failed to submit ID:", error);
             alert("Failed to submit ID. Check console.");
