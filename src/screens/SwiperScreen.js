@@ -686,7 +686,7 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center',
     },
-    statusIconText: { color: '#fff', fontSize: 14, fontWeight: 'bold' },
+    statusIconText: { color: '#fff', fontSize: 14, fontWeight: '500' },
     statusLabel: { fontSize: 10, fontWeight: '600', marginTop: 3, textAlign: 'center' },
     commentInput: {
         minHeight: 84,
