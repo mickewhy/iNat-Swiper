@@ -2,7 +2,7 @@ import axios from 'axios';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, FlatList, Image, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 
-export default function TaxonSearch({ onSelectTaxon }) {
+export default function TaxonSearch({ onSelectTaxon, onFocus, compact = false }) {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -43,19 +43,20 @@ export default function TaxonSearch({ onSelectTaxon }) {
   };
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, compact && styles.compactContainer]}>
       <TextInput
         style={styles.input}
-        placeholder="Search for a species or taxon..."
+        placeholder="Species name..."
         value={query}
+        onFocus={onFocus}
         onChangeText={(text) => {
           setQuery(text);
           setSelected(null); // Reset selection if they keep typing
           onSelectTaxon(null);
         }}
       />
-      
-      {loading && <ActivityIndicator size="small" color="#000" style={{marginTop: 5}}/>}
+
+      {loading && <ActivityIndicator size="small" color="#000" style={{ marginTop: 5 }} />}
 
       {/* Dropdown list */}
       {!selected && results.length > 0 && (
@@ -90,7 +91,15 @@ export default function TaxonSearch({ onSelectTaxon }) {
 
 const styles = StyleSheet.create({
   container: { zIndex: 10, width: '100%', marginBottom: 15 },
-  input: { borderWidth: 1, borderColor: '#ccc', padding: 12, borderRadius: 8, backgroundColor: '#f9f9f9', fontSize: 16, color: '#888' },
+  compactContainer: { marginBottom: 0 },
+  input: {
+    borderWidth: 1,
+    borderColor: '#ccc',
+    padding: 12,
+    borderRadius: 8,
+    backgroundColor: '#f9f9f9',
+    color: '#888'
+  },
   resultsContainer: {
     backgroundColor: 'white',
     borderWidth: 1,

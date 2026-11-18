@@ -1,14 +1,91 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import axios from 'axios';
+import { useFonts } from 'expo-font';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Image, Modal, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Image, Keyboard, Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import Swiper from 'react-native-deck-swiper';
 import ObservationCard from '../components/ObservationCard';
 import TaxonSearch from '../components/TaxonSearch';
 
 const PAGE_SIZE = 10;
+const inatIconsFont = require('../../assets/fonts/inaturalisticons.ttf');
+const fontAwesomeFont = require('../../assets/fonts/fontawesome-webfont.ttf');
+
+const getIdentificationStatus = (identification) => {
+    const categoryValue = identification.category || identification.status || '';
+    const category = typeof categoryValue === 'string' ? categoryValue : '';
+    const normalizedCategory = category.toLowerCase();
+    const statuses = {
+        leading: { label: 'Leading', icon: '\uE027', fontFamily: 'INatIcons', color: '#74ac00' },
+        maverick: { label: 'Maverick', icon: '\uF0E7', fontFamily: 'FontAwesome', color: '#d9534f' },
+        improving: { label: 'Improving', icon: '\uF091', fontFamily: 'FontAwesome', color: '#74ac00' },
+        withdrawn: { label: 'ID Withdrawn', icon: '\uF05E', fontFamily: 'FontAwesome', color: '#333333' },
+    };
+    const status = statuses[normalizedCategory];
+
+
+    return identification.current === true ? {
+        label: category
+            ? category.charAt(0).toUpperCase() + category.slice(1)
+            : 'Identification',
+        icon: status?.icon || '•',
+        fontFamily: status?.fontFamily,
+        color: status?.color || '#777',
+    } : { label: 'Withdrawn', icon: '\uF05E', fontFamily: 'FontAwesome', color: '#333333' };
+};
+
+const formatIdentificationDate = (date) => {
+    if (!date) return 'Date unavailable';
+    const parsedDate = new Date(date);
+    if (Number.isNaN(parsedDate.getTime())) return 'Date unavailable';
+
+    const elapsedSeconds = (parsedDate.getTime() - Date.now()) / 1000;
+    const intervals = [
+        { unit: 'year', seconds: 60 * 60 * 24 * 365 },
+        { unit: 'month', seconds: 60 * 60 * 24 * 30 },
+        { unit: 'week', seconds: 60 * 60 * 24 * 7 },
+        { unit: 'day', seconds: 60 * 60 * 24 },
+        { unit: 'hour', seconds: 60 * 60 },
+        { unit: 'minute', seconds: 60 },
+        { unit: 'second', seconds: 1 },
+    ];
+    const formatter = new Intl.RelativeTimeFormat(undefined, {
+        numeric: 'always',
+        style: 'narrow',
+    });
+
+    for (const interval of intervals) {
+        if (Math.abs(elapsedSeconds) >= interval.seconds || interval.unit === 'second') {
+            return formatter.format(
+                Math.round(elapsedSeconds / interval.seconds),
+                interval.unit
+            );
+        }
+    }
+
+    return 'Date unavailable';
+};
+
+const getActivityTimeline = (identifications, comments) => [
+    ...identifications.map(item => ({ ...item, activityType: 'identification' })),
+    ...comments.map(item => ({ ...item, activityType: 'comment' })),
+].sort((a, b) => {
+    const dateA = Date.parse(a.created_at);
+    const dateB = Date.parse(b.created_at);
+    const hasDateA = Number.isFinite(dateA);
+    const hasDateB = Number.isFinite(dateB);
+
+    if (!hasDateA && !hasDateB) return 0;
+    if (!hasDateA) return 1;
+    if (!hasDateB) return -1;
+    return dateA - dateB;
+});
 
 export default function SwiperScreen({ filters, onOpenFilters }) {
+    const [fontsLoaded, fontError] = useFonts({
+        INatIcons: inatIconsFont,
+        FontAwesome: fontAwesomeFont,
+    });
     const [observations, setObservations] = useState([]);
     const [token, setToken] = useState(null);
     const [loading, setLoading] = useState(true);
@@ -21,12 +98,25 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
     const requestIdRef = useRef(0);
     const mountedRef = useRef(false);
     const resumeTimerRef = useRef(null);
+    const identificationRequestIdRef = useRef(0);
+    const identificationCacheRef = useRef(new Map());
 
     // State for the Modal and IDs
     const [modalVisible, setModalVisible] = useState(false);
     const [activeObs, setActiveObs] = useState(null);
+    const [identifications, setIdentifications] = useState([]);
+    const [observationComments, setObservationComments] = useState([]);
+    const [identificationsLoading, setIdentificationsLoading] = useState(false);
+    const [identificationsError, setIdentificationsError] = useState(false);
+    const [commentExpanded, setCommentExpanded] = useState(false);
     const [selectedTaxon, setSelectedTaxon] = useState(null);
     const [comment, setComment] = useState('');
+
+    useEffect(() => {
+        if (fontError) {
+            console.error('Failed to load iNaturalist icon font:', fontError);
+        }
+    }, [fontError]);
 
     useEffect(() => {
         mountedRef.current = true;
@@ -157,10 +247,71 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
     const handleSwipeRight = async (index) => {
         const obs = observations[index];
         console.log(`Wants to ID observation: ${obs.id}`);
+        const requestId = ++identificationRequestIdRef.current;
         setActiveObs(obs);
         setModalVisible(true);
         setSelectedTaxon(null);
         setComment('');
+        setCommentExpanded(false);
+        setIdentificationsError(false);
+
+        const observationId = String(obs.id);
+        const cachedHistory = identificationCacheRef.current.get(observationId);
+        if (cachedHistory) {
+            setIdentifications(cachedHistory.identifications);
+            setObservationComments(cachedHistory.comments);
+            setIdentificationsLoading(false);
+        } else if (Array.isArray(obs.identifications) && Array.isArray(obs.comments)) {
+            const history = {
+                identifications: obs.identifications,
+                comments: obs.comments,
+            };
+            identificationCacheRef.current.set(observationId, history);
+            setIdentifications(history.identifications);
+            setObservationComments(history.comments);
+            setIdentificationsLoading(false);
+        } else {
+            setIdentifications([]);
+            setObservationComments([]);
+            setIdentificationsLoading(true);
+            fetchIdentificationHistory(obs, requestId);
+        }
+    };
+
+    const fetchIdentificationHistory = async (observation, requestId) => {
+        try {
+            const response = await axios.get(
+                `https://api.inaturalist.org/v1/observations/${observation.id}`,
+                { headers: { Authorization: token } }
+            );
+            if (!mountedRef.current || requestId !== identificationRequestIdRef.current) return;
+
+            const detailedObservation = Array.isArray(response.data?.results)
+                ? response.data.results[0]
+                : response.data;
+            if (
+                !Array.isArray(detailedObservation?.identifications)
+                || !Array.isArray(detailedObservation?.comments)
+            ) {
+                throw new Error(`Comment and identification history missing for observation ${observation.id}`);
+            }
+
+            const history = {
+                identifications: detailedObservation.identifications,
+                comments: detailedObservation.comments,
+            };
+            identificationCacheRef.current.set(String(observation.id), history);
+            setIdentifications(history.identifications);
+            setObservationComments(history.comments);
+        } catch (error) {
+            if (!mountedRef.current || requestId !== identificationRequestIdRef.current) return;
+            console.error('Failed to fetch identification history:', error);
+            setIdentificationsError(true);
+        } finally {
+            if (mountedRef.current && requestId === identificationRequestIdRef.current) {
+                setIdentificationsLoading(false);
+            }
+        }
     };
 
     const handleSwipeTop = (index) => {
@@ -196,14 +347,19 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
     };
 
     const closeModal = () => {
+        identificationRequestIdRef.current += 1;
+        setCommentExpanded(false);
+        Keyboard.dismiss();
         setModalVisible(false);
     };
 
-    if (loading) {
+    if (loading || (!fontsLoaded && !fontError)) {
         return (
             <View style={styles.loadingContainer}>
                 <ActivityIndicator size="large" color="#74ac00" />
-                <Text style={styles.loadingText}>Loading Observations...</Text>
+                <Text style={styles.loadingText}>
+                    {loading ? 'Loading Observations...' : 'Loading...'}
+                </Text>
             </View>
         );
     }
@@ -288,18 +444,159 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
                     <View style={styles.modalContent}>
                         <Text style={styles.modalTitle}>Suggest an Identification</Text>
 
-                        {/* Search Component */}
-                        <TaxonSearch onSelectTaxon={(taxon) => setSelectedTaxon(taxon)} />
+                        <View style={styles.timelineContainer}>
+                            {identificationsLoading ? (
+                                <ActivityIndicator size="small" color="#74ac00" style={styles.historyLoading} />
+                            ) : identificationsError ? (
+                                <View style={styles.historyMessage}>
+                                    <Text style={styles.historyMessageText}>
+                                        Could not load identification history.
+                                    </Text>
+                                    <TouchableOpacity
+                                        onPress={() => {
+                                            if (activeObs) {
+                                                setIdentificationsLoading(true);
+                                                setIdentificationsError(false);
+                                                fetchIdentificationHistory(
+                                                    activeObs,
+                                                    identificationRequestIdRef.current
+                                                );
+                                            }
+                                        }}
+                                        accessibilityRole="button"
+                                    >
+                                        <Text style={styles.retryText}>Try again</Text>
+                                    </TouchableOpacity>
+                                </View>
+                            ) : identifications.length + observationComments.length === 0 ? (
+                                <Text style={styles.historyMessageText}>No previous activity.</Text>
+                            ) : (
+                                <ScrollView
+                                    style={styles.identificationList}
+                                    nestedScrollEnabled
+                                    keyboardShouldPersistTaps="handled"
+                                    onTouchMove={() => {
+                                        setCommentExpanded(false);
+                                        Keyboard.dismiss();
+                                    }}
+                                    onScrollBeginDrag={() => {
+                                        setCommentExpanded(false);
+                                        Keyboard.dismiss();
+                                    }}
+                                >
+                                    {getActivityTimeline(identifications, observationComments).map((activity, index) => {
+                                        const isIdentification = activity.activityType === 'identification';
+                                        const taxon = activity.taxon || {};
+                                        const commonName = taxon.preferred_common_name;
+                                        const scientificName = taxon.name;
+                                        const user = activity.user || {};
+                                        const avatarUrl = user.user_icon_url
+                                            || user.icon_url
+                                            || (typeof user.icon === 'string' ? user.icon : user.icon?.url);
+                                        const status = isIdentification
+                                            ? getIdentificationStatus(activity)
+                                            : null;
+                                        const isWithdrawn = isIdentification && activity.current === false;
+                                        const body = typeof activity.body === 'string'
+                                            ? activity.body.trim()
+                                            : '';
 
-                        {/* Comment Box */}
-                        <TextInput
-                            style={styles.commentInput}
-                            placeholder="Add a comment (optional)..."
-                            placeholderTextColor="#888"
-                            value={comment}
-                            onChangeText={setComment}
-                            multiline={true}
-                        />
+                                        return (
+                                            <View
+                                                key={`${activity.activityType}-${activity.id || `${user.login || 'user'}-${activity.created_at || index}`}`}
+                                                style={styles.identificationRow}
+                                            >
+                                                {avatarUrl ? (
+                                                    <Image source={{ uri: avatarUrl }} style={styles.identificationAvatar} />
+                                                ) : (
+                                                    <View style={styles.identificationAvatarFallback}>
+                                                        <Text style={styles.avatarInitial}>
+                                                            {(user.login || '?').charAt(0).toUpperCase()}
+                                                        </Text>
+                                                    </View>
+                                                )}
+                                                <View style={styles.identificationDetails}>
+                                                    <Text style={styles.identificationUser}>
+                                                        <Text style={styles.identificationUsername}>
+                                                            {user.login || user.name || 'Unknown user'}
+                                                        </Text>
+                                                        {isIdentification
+                                                            ? (body ? ' commented' : ' suggested an ID')
+                                                            : ' commented'}
+                                                    </Text>
+                                                    {isIdentification && (
+                                                        <Text style={[
+                                                            styles.identificationTaxon,
+                                                            isWithdrawn && styles.withdrawnTaxon,
+                                                        ]}>
+                                                            {commonName || scientificName || 'Unknown taxon'}
+                                                        </Text>
+                                                    )}
+                                                    {isIdentification && scientificName && commonName && (
+                                                        <Text style={[
+                                                            styles.identificationScientificName,
+                                                            isWithdrawn && styles.withdrawnTaxon,
+                                                        ]}>
+                                                            {scientificName}
+                                                        </Text>
+                                                    )}
+                                                    {body ? (
+                                                        <Text style={styles.identificationComment}>{body}</Text>
+                                                    ) : null}
+                                                    <Text style={styles.identificationDate}>
+                                                        {formatIdentificationDate(activity.created_at)}
+                                                    </Text>
+                                                </View>
+                                                {status && status.label !== 'Supporting' && (
+                                                    <View style={[
+                                                        styles.identificationStatus,
+                                                        {
+                                                            backgroundColor: `${status.color}15`,
+                                                            borderRadius: 8,
+                                                            paddingVertical: 10,
+                                                            paddingHorizontal: 4,
+                                                        },
+                                                    ]}>
+                                                        <View style={[styles.statusIcon, { backgroundColor: status.color }]}>
+                                                            <Text style={[
+                                                                styles.statusIconText,
+                                                                status.fontFamily && { fontFamily: status.fontFamily },
+                                                            ]}>
+                                                                {status.icon}
+                                                            </Text>
+                                                        </View>
+                                                        <Text style={[styles.statusLabel, { color: status.color }]}>
+                                                            {status.label}
+                                                        </Text>
+                                                    </View>
+                                                )}
+                                            </View>
+                                        );
+                                    })}
+                                </ScrollView>
+                            )}
+                        </View>
+
+                        <View style={styles.composer}>
+                            <View style={commentExpanded && styles.expandedSpeciesSearch}>
+                                <TaxonSearch
+                                    onSelectTaxon={(taxon) => setSelectedTaxon(taxon)}
+                                    onFocus={() => setCommentExpanded(true)}
+                                    compact
+                                />
+                            </View>
+                            {commentExpanded && (
+                                <TextInput
+                                    style={styles.commentInput}
+                                    placeholder="Tell us why..."
+                                    placeholderTextColor="#888"
+                                    value={comment}
+                                    onChangeText={setComment}
+                                    multiline={true}
+                                    onFocus={() => setCommentExpanded(true)}
+                                />
+                            )}
+                        </View>
 
                         <View style={styles.modalButtons}>
                             <TouchableOpacity
@@ -332,46 +629,99 @@ const styles = StyleSheet.create({
     cardContainer: { flex: 1, justifyContent: 'center', backgroundColor: 'transparent' },
     modalOverlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.45)' },
     modalContent: {
+        height: '90%',
+        flexDirection: 'column',
         backgroundColor: '#fff',
         padding: 20,
         paddingBottom: 28,
         borderTopLeftRadius: 20,
         borderTopRightRadius: 20,
-        maxHeight: '85%',
+        maxHeight: '90%',
     },
-    modalTitle: { fontSize: 20, fontWeight: 'bold', color: '#333', marginBottom: 15 },
+    modalTitle: { fontSize: 18, fontWeight: 'bold', color: '#333', marginBottom: 15 },
+    timelineContainer: { flex: 1, minHeight: 0 },
+    historyLoading: { marginVertical: 18 },
+    historyMessage: { marginBottom: 16 },
+    historyMessageText: { color: '#666', fontSize: 14, marginBottom: 10 },
+    retryText: { color: '#568300', fontSize: 14, fontWeight: 'bold' },
+    identificationList: { flex: 1, minHeight: 0, marginBottom: 16 },
+    identificationRow: {
+        flexDirection: 'row',
+        alignItems: 'flex-start',
+        paddingVertical: 12,
+        borderBottomWidth: 1,
+        borderBottomColor: '#eee',
+        gap: 10,
+    },
+    identificationAvatar: { width: 28, height: 28, borderRadius: 16, backgroundColor: '#eee' },
+    identificationAvatarFallback: {
+        width: 28,
+        height: 28,
+        borderRadius: 16,
+        backgroundColor: '#e8f1d7',
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    avatarInitial: { color: '#568300', fontWeight: 'bold', fontSize: 14 },
+    identificationDetails: { flex: 1 },
+    identificationUsername: { color: '#555', fontSize: 13, fontWeight: 'bold' },
+    identificationTaxon: { color: '#333', fontSize: 15, fontWeight: 'bold' },
+    identificationScientificName: { color: '#666', fontSize: 13, fontStyle: 'italic', marginTop: 2 },
+    withdrawnTaxon: { textDecorationLine: 'line-through' },
+    identificationComment: { color: '#555', fontSize: 13, marginTop: 6 },
+    identificationUser: { color: '#555', fontSize: 13, marginTop: 4 },
+    identificationDate: { color: '#888', fontSize: 12, marginTop: 2 },
+    identificationStatus: { alignItems: 'center', width: 66 },
+    composer: {
+        paddingTop: 10,
+        marginBottom: 10,
+        borderTopWidth: 1,
+        borderTopColor: '#eee',
+    },
+    expandedSpeciesSearch: { marginBottom: 8 },
+    statusIcon: {
+        width: 22,
+        height: 22,
+        borderRadius: 11,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    statusIconText: { color: '#fff', fontSize: 14, fontWeight: 'bold' },
+    statusLabel: { fontSize: 10, fontWeight: '600', marginTop: 3, textAlign: 'center' },
     commentInput: {
         minHeight: 84,
         borderWidth: 1,
         borderColor: '#ddd',
         padding: 12,
         borderRadius: 8,
-        marginBottom: 16,
         backgroundColor: '#f8f8f8',
         color: '#333',
         textAlignVertical: 'top',
     },
-    modalButtons: { flexDirection: 'row', justifyContent: 'flex-end', gap: 10 },
+    modalButtons: {
+        flexDirection: 'row',
+        justifyContent: 'flex-end',
+        gap: 10,
+    },
     cancelButton: {
-        minWidth: 100,
         paddingVertical: 12,
-        paddingHorizontal: 16,
+        paddingHorizontal: 18,
         borderRadius: 100,
         borderWidth: 1,
         borderColor: '#ddd',
+        backgroundColor: '#f8f8f8',
         alignItems: 'center',
     },
-    cancelButtonText: { color: '#555', fontSize: 15, fontWeight: '600' },
+    cancelButtonText: { color: '#555', fontSize: 14, fontWeight: '600' },
     submitButton: {
-        minWidth: 120,
         paddingVertical: 12,
-        paddingHorizontal: 16,
+        paddingHorizontal: 18,
         borderRadius: 100,
         backgroundColor: '#74ac00',
         alignItems: 'center',
     },
     submitButtonDisabled: { backgroundColor: '#a8c878' },
-    submitButtonText: { color: '#fff', fontSize: 15, fontWeight: 'bold' },
+    submitButtonText: { color: '#fff', fontSize: 14, fontWeight: 'bold' },
     filterButton: {
         backgroundColor: '#74ac00',
         paddingHorizontal: 17,
