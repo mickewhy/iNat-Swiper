@@ -1,5 +1,8 @@
+import { useFonts } from 'expo-font';
 import { useState } from 'react';
 import { Modal, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+
+const fontAwesomeFont = require('../../assets/fonts/fontawesome-webfont.ttf');
 
 const ICONIC_TAXA = [
     { label: 'Birds', value: 'Aves' },
@@ -134,6 +137,8 @@ const ANNOTATION_VALUE_OPTIONS = [
 ];
 
 export default function FiltersScreen({ initialFilters, onApply, onCancel }) {
+    const [fontsLoaded] = useFonts({ FontAwesome: fontAwesomeFont });
+
     // Initialize with existing filters if the user comes back to edit them
     const [iconicTaxon, setIconicTaxon] = useState(initialFilters.iconic_taxa || '');
 
@@ -616,8 +621,14 @@ export default function FiltersScreen({ initialFilters, onApply, onCancel }) {
                     style={styles.cancelTopButton}
                     onPress={onCancel}
                     accessibilityRole="button"
+                    accessibilityLabel="Close filters"
                 >
-                    <Text style={styles.cancelTopButtonText}>Cancel</Text>
+                    <Text style={[
+                        styles.cancelTopButtonIcon,
+                        !fontsLoaded && styles.cancelTopButtonFallback,
+                    ]}>
+                        {fontsLoaded ? '\uF00D' : '×'}
+                    </Text>
                 </TouchableOpacity>
             </View>
         </View>
@@ -637,15 +648,17 @@ const styles = StyleSheet.create({
         elevation: 10,
     },
     cancelTopButton: {
-        paddingVertical: 12,
-        paddingHorizontal: 18,
-        borderRadius: 100,
-        borderWidth: 1,
-        borderColor: '#ddd',
+        width: 40,
+        height: 40,
+        // borderRadius: 20,
+        // borderWidth: 1,
+        // borderColor: '#ddd',
         backgroundColor: '#f8f8f8',
         alignItems: 'center',
+        justifyContent: 'center',
     },
-    cancelTopButtonText: { color: '#555', fontSize: 14, fontWeight: '600' },
+    cancelTopButtonIcon: { color: '#555', fontFamily: 'FontAwesome', fontSize: 18 },
+    cancelTopButtonFallback: { fontFamily: undefined, fontSize: 24 },
     container: { flex: 1, backgroundColor: '#f5f5f5', padding: 20, paddingTop: 60 },
     sectionTitle: { fontSize: 18, fontWeight: '600', marginBottom: 10, marginTop: 10, color: '#333' },
     subSectionTitle: { fontSize: 12, fontWeight: '500', marginTop: 8, color: '#666' },
