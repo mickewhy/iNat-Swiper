@@ -5,13 +5,11 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 
 const latoRegular = require('../../assets/fonts/Lato-Regular.ttf');
-const latoBold = require('../../assets/fonts/Lato-Bold.ttf');
 
 export default function LoginScreen({ onLoginSuccess }) {
     const [token, setToken] = useState('');
     const [fontsLoaded, fontError] = useFonts({
         LatoRegular: latoRegular,
-        LatoBold: latoBold,
     });
 
     useEffect(() => {
@@ -23,8 +21,6 @@ export default function LoginScreen({ onLoginSuccess }) {
     const saveToken = async () => {
         try {
             await AsyncStorage.setItem('iNatToken', token);
-            console.log('Token saved! Swapping screens...');
-
             onLoginSuccess();
         } catch (error) {
             console.error('Failed to save token:', error);
@@ -117,9 +113,5 @@ const styles = StyleSheet.create({
     },
     latoRegular: {
         fontFamily: 'LatoRegular',
-    },
-    latoBold: { // Unused
-        fontFamily: 'LatoBold',
-        fontWeight: '400',
     },
 });

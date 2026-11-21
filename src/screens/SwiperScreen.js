@@ -1370,7 +1370,6 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
                             <Text style={styles.detailSelectText}>
                                 {selectedAnnotationTerm?.label || 'Choose an annotation'}
                             </Text>
-                            <Text style={styles.detailSelectChevron}>⌄</Text>
                         </TouchableOpacity>
                         {showAttributeOptions && (
                             <View style={styles.detailOptions}>
@@ -1401,7 +1400,6 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
                                     <Text style={styles.detailSelectText}>
                                         {selectedAnnotationValue?.label || 'Choose a value'}
                                     </Text>
-                                    <Text style={styles.detailSelectChevron}>⌄</Text>
                                 </TouchableOpacity>
                                 {showValueOptions && (
                                     <View style={styles.detailOptions}>
@@ -1849,7 +1847,6 @@ const styles = StyleSheet.create({
         marginBottom: 8,
     },
     detailSelectText: { color: '#444', fontSize: 14 },
-    detailSelectChevron: { color: '#777', fontSize: 20 },
     detailOptions: {
         maxHeight: 200,
         borderWidth: 1,
