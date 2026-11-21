@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import axios from 'axios';
 import { useFonts } from 'expo-font';
+import * as Linking from 'expo-linking';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, Keyboard, Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import Swiper from 'react-native-deck-swiper';
@@ -11,6 +12,86 @@ import TaxonSearch from '../components/TaxonSearch';
 const PAGE_SIZE = 10;
 const inatIconsFont = require('../../assets/fonts/inaturalisticons.ttf');
 const fontAwesomeFont = require('../../assets/fonts/fontawesome-webfont.ttf');
+const INAT_API_URL = 'https://api.inaturalist.org/v1';
+
+const getApiErrorMessage = (error) => {
+    const responseData = error?.response?.data;
+    const messages = responseData?.errors || responseData?.error;
+    if (Array.isArray(messages)) return messages.join(', ');
+    if (typeof messages === 'string') return messages;
+    return error?.message || 'The request could not be completed.';
+};
+
+const getLicenseDetails = (licenseCode) => {
+    const code = licenseCode || 'all-rights-reserved';
+    const creativeCommons = /^cc-by(?:-nc)?(?:-sa|-nd)?$/.test(code);
+    const url = creativeCommons
+        ? `https://creativecommons.org/licenses/${code.slice(3)}/4.0/`
+        : code === 'cc0'
+            ? 'https://creativecommons.org/publicdomain/zero/1.0/'
+            : code === 'public-domain'
+                ? 'https://creativecommons.org/publicdomain/mark/1.0/'
+                : 'https://www.inaturalist.org/pages/help#licensing';
+    return {
+        rightsText: code === 'cc0' || code === 'public-domain'
+            ? 'no rights reserved'
+            : code === 'all-rights-reserved'
+                ? 'all rights reserved'
+                : 'some rights reserved',
+        url,
+    };
+};
+
+const getAnnotationVoteChoice = (vote) => {
+    if (vote === true || vote === 'up') return true;
+    if (vote === false || vote === 'down') return false;
+    return undefined;
+};
+
+const getObservationProjectIds = (observation) => [
+    ...(observation?.project_ids || []),
+    ...(observation?.project_ids_with_curator_id || []),
+    ...(observation?.project_ids_without_curator_id || []),
+    ...(observation?.project_observations || []).map((association) => association.project_id),
+    ...(observation?.non_traditional_projects || []).map((entry) => entry.project?.id),
+].filter((id, index, ids) => (
+    id != null && ids.findIndex((candidate) => Number(candidate) === Number(id)) === index
+));
+
+const getObservationProjects = (observation) => [
+    ...(observation?.projects || []),
+    ...(observation?.project_observations || []).map((association) => association.project),
+    ...(observation?.non_traditional_projects || []).map((entry) => entry.project),
+].filter((project, index, projects) => project?.id
+    && projects.findIndex((item) => item?.id === project.id) === index);
+
+const isTaxonApplicable = (term, taxon) => {
+    const taxonIds = new Set([
+        ...(taxon?.ancestor_ids || []),
+        ...(taxon?.id ? [taxon.id] : []),
+    ].map(Number));
+    const appliesTo = (term.taxon_ids || []).map(Number);
+    const excludes = (term.excepted_taxon_ids || []).map(Number);
+    const isExcluded = excludes.some((id) => taxonIds.has(id));
+    const applies = appliesTo.length === 0
+        || appliesTo.includes(1)
+        || appliesTo.some((id) => taxonIds.has(id));
+    return applies && !isExcluded;
+};
+
+const getApplicableAnnotationValues = (term, taxon) => (term?.values || []).filter((value) => {
+    const taxonIds = new Set([
+        ...(taxon?.ancestor_ids || []),
+        ...(taxon?.id ? [taxon.id] : []),
+    ].map(Number));
+    const appliesTo = (value.taxon_ids || []).map(Number);
+    const excludes = (value.excepted_taxon_ids || []).map(Number);
+    const isExcluded = excludes.some((id) => taxonIds.has(id));
+    const applies = appliesTo.length === 0
+        || appliesTo.includes(1)
+        || appliesTo.some((id) => taxonIds.has(id));
+    return applies && !isExcluded;
+});
 
 const getPublicObservationCoordinates = (observation) => {
     if (!observation || observation.geoprivacy === 'private' || typeof observation.location !== 'string') {
@@ -126,10 +207,13 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
     const resumeTimerRef = useRef(null);
     const identificationRequestIdRef = useRef(0);
     const identificationCacheRef = useRef(new Map());
+    const detailsRequestIdRef = useRef(0);
+    const projectSearchRequestIdRef = useRef(0);
 
     // State for the Modal and IDs
     const [modalVisible, setModalVisible] = useState(false);
     const [mapModalVisible, setMapModalVisible] = useState(false);
+    const [detailsModalVisible, setDetailsModalVisible] = useState(false);
     const [activeObs, setActiveObs] = useState(null);
     const [identifications, setIdentifications] = useState([]);
     const [observationComments, setObservationComments] = useState([]);
@@ -138,7 +222,43 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
     const [commentExpanded, setCommentExpanded] = useState(false);
     const [selectedTaxon, setSelectedTaxon] = useState(null);
     const [comment, setComment] = useState('');
+    const [detailsObservation, setDetailsObservation] = useState(null);
+    const [detailsLoading, setDetailsLoading] = useState(false);
+    const [detailsError, setDetailsError] = useState('');
+    const [annotationTerms, setAnnotationTerms] = useState([]);
+    const [annotationTermsError, setAnnotationTermsError] = useState('');
+    const [annotationAttributeId, setAnnotationAttributeId] = useState(null);
+    const [annotationValueId, setAnnotationValueId] = useState(null);
+    const [showAttributeOptions, setShowAttributeOptions] = useState(false);
+    const [showValueOptions, setShowValueOptions] = useState(false);
+    const [annotationActionId, setAnnotationActionId] = useState(null);
+    const [annotationError, setAnnotationError] = useState('');
+    const [annotationSubmitting, setAnnotationSubmitting] = useState(false);
+    const [currentUserId, setCurrentUserId] = useState(null);
+    const [projects, setProjects] = useState([]);
+    const [observationProjectsError, setObservationProjectsError] = useState('');
+    const [userProjectResults, setUserProjectResults] = useState([]);
+    const [projectsLoading, setProjectsLoading] = useState(false);
+    const [projectsError, setProjectsError] = useState('');
+    const [projectQuery, setProjectQuery] = useState('');
+    const [projectActionId, setProjectActionId] = useState(null);
+    const [projectActionError, setProjectActionError] = useState('');
+    const [userAddedProjectAssociations, setUserAddedProjectAssociations] = useState({});
+    const [copyrightLinkError, setCopyrightLinkError] = useState('');
     const activeObsCoordinates = getPublicObservationCoordinates(activeObs);
+    const selectedAnnotationTerm = annotationTerms.find(
+        (term) => Number(term.id) === Number(annotationAttributeId)
+    );
+    const selectedAnnotationValue = getApplicableAnnotationValues(
+        selectedAnnotationTerm,
+        detailsObservation?.taxon
+    ).find(
+        (value) => Number(value.id) === Number(annotationValueId)
+    );
+    const availableAnnotationTerms = annotationTerms.filter(
+        (term) => isTaxonApplicable(term, detailsObservation?.taxon)
+            && getApplicableAnnotationValues(term, detailsObservation?.taxon).length > 0
+    );
 
     useEffect(() => {
         if (fontError) {
@@ -347,6 +467,421 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
         }
     };
 
+    const loadObservationDetails = async (observation) => {
+        const requestId = ++detailsRequestIdRef.current;
+        setDetailsModalVisible(true);
+        setDetailsObservation(observation);
+        setDetailsLoading(true);
+        setDetailsError('');
+        setAnnotationTerms([]);
+        setAnnotationTermsError('');
+        setAnnotationError('');
+        setCopyrightLinkError('');
+        setProjectsError('');
+        setObservationProjectsError('');
+        setProjectActionError('');
+        setCurrentUserId(null);
+        setProjects([]);
+        setUserProjectResults([]);
+        setProjectQuery('');
+        setAnnotationAttributeId(null);
+        setAnnotationValueId(null);
+        setShowAttributeOptions(false);
+        setShowValueOptions(false);
+
+        try {
+            const response = await axios.get(
+                `${INAT_API_URL}/observations/${observation.id}`,
+                {
+                    headers: { Authorization: token },
+                    params: { include_new_projects: true },
+                }
+            );
+            if (!mountedRef.current || requestId !== detailsRequestIdRef.current) return;
+
+            const detailedObservation = Array.isArray(response.data?.results)
+                ? response.data.results[0]
+                : response.data;
+            if (!detailedObservation?.id) {
+                throw new Error('Observation details were not returned by iNaturalist.');
+            }
+            setDetailsObservation(detailedObservation);
+
+            const observationProjects = getObservationProjects(detailedObservation);
+            setProjects(observationProjects);
+            const knownProjectIds = new Set(observationProjects.map((project) => Number(project.id)));
+            const projectIds = getObservationProjectIds(detailedObservation)
+                .filter((id) => !knownProjectIds.has(Number(id)));
+            if (projectIds.length) {
+                try {
+                    const projectResponses = await Promise.all(projectIds.map((projectId) => (
+                        axios.get(`${INAT_API_URL}/projects/${projectId}`)
+                    )));
+                    if (!mountedRef.current || requestId !== detailsRequestIdRef.current) return;
+                    const fetchedProjects = projectResponses.map((projectResponse) => {
+                        const projectData = projectResponse.data;
+                        return Array.isArray(projectData?.results) ? projectData.results[0] : projectData;
+                    }).filter((project) => project?.id);
+                    setProjects((current) => [
+                        ...current,
+                        ...fetchedProjects.filter((project) => (
+                            !current.some((item) => Number(item.id) === Number(project.id))
+                        )),
+                    ]);
+                } catch (error) {
+                    if (!mountedRef.current || requestId !== detailsRequestIdRef.current) return;
+                    console.error('Failed to load observation projects:', error);
+                    setObservationProjectsError(getApiErrorMessage(error));
+                }
+            }
+        } catch (error) {
+            if (!mountedRef.current || requestId !== detailsRequestIdRef.current) return;
+            console.error('Failed to load observation details:', error);
+            setDetailsError(getApiErrorMessage(error));
+        } finally {
+            if (mountedRef.current && requestId === detailsRequestIdRef.current) {
+                setDetailsLoading(false);
+            }
+        }
+
+        try {
+            const response = await axios.get(`${INAT_API_URL}/controlled_terms`, {
+                params: { per_page: 30 },
+            });
+            if (!mountedRef.current || requestId !== detailsRequestIdRef.current) return;
+            setAnnotationTerms(response.data?.results || []);
+        } catch (error) {
+            if (!mountedRef.current || requestId !== detailsRequestIdRef.current) return;
+            console.error('Failed to load annotation options:', error);
+            setAnnotationTermsError(getApiErrorMessage(error));
+        }
+
+        try {
+            const response = await axios.get(`${INAT_API_URL}/users/me`, {
+                headers: { Authorization: token },
+            });
+            if (!mountedRef.current || requestId !== detailsRequestIdRef.current) return;
+            const user = response.data?.user
+                || (Array.isArray(response.data?.results) ? response.data.results[0] : response.data);
+            if (!user?.id) throw new Error('Your iNaturalist account could not be identified.');
+            setCurrentUserId(user.id);
+        } catch (error) {
+            if (!mountedRef.current || requestId !== detailsRequestIdRef.current) return;
+            console.error('Failed to load the signed-in iNaturalist user:', error);
+            setProjectsError(`Could not load your projects: ${getApiErrorMessage(error)}`);
+        }
+    };
+
+    useEffect(() => {
+        if (!detailsModalVisible || !currentUserId) return undefined;
+        const requestId = ++projectSearchRequestIdRef.current;
+        const query = projectQuery.trim();
+        if (query.length < 2) {
+            setUserProjectResults([]);
+            setProjectsLoading(false);
+            setProjectsError('');
+            return undefined;
+        }
+        const timeout = setTimeout(async () => {
+            setProjectsLoading(true);
+            setProjectsError('');
+            try {
+                const response = await axios.get(`${INAT_API_URL}/projects`, {
+                    params: {
+                        member_id: currentUserId,
+                        per_page: 10,
+                        ...(query.length >= 2 ? { q: query } : {}),
+                    },
+                    headers: { Authorization: token },
+                });
+                if (requestId === projectSearchRequestIdRef.current) {
+                    setUserProjectResults(response.data?.results || []);
+                }
+            } catch (error) {
+                if (requestId === projectSearchRequestIdRef.current) {
+                    console.error('Failed to search your projects:', error);
+                    setProjectsError(`Could not search your projects: ${getApiErrorMessage(error)}`);
+                }
+            } finally {
+                if (requestId === projectSearchRequestIdRef.current) {
+                    setProjectsLoading(false);
+                }
+            }
+        }, query ? 400 : 0);
+
+        return () => {
+            clearTimeout(timeout);
+            projectSearchRequestIdRef.current += 1;
+        };
+    }, [detailsModalVisible, currentUserId, projectQuery, token]);
+
+    const refreshDetailsObservation = async () => {
+        if (!activeObs) return;
+        const requestId = detailsRequestIdRef.current;
+        const response = await axios.get(
+            `${INAT_API_URL}/observations/${activeObs.id}`,
+            { headers: { Authorization: token } }
+        );
+        if (!mountedRef.current || requestId !== detailsRequestIdRef.current) return;
+        const detailedObservation = Array.isArray(response.data?.results)
+            ? response.data.results[0]
+            : response.data;
+        if (!detailedObservation?.id) {
+            throw new Error('Updated observation details were not returned by iNaturalist.');
+        }
+        setDetailsObservation(detailedObservation);
+    };
+
+    const openCopyrightLicense = async (url) => {
+        try {
+            await Linking.openURL(url);
+        } catch (error) {
+            console.error('Failed to open copyright license:', error);
+            setCopyrightLinkError('Could not open the license link.');
+        }
+    };
+
+    const voteOnAnnotation = async (annotation, vote) => {
+        if (!currentUserId || annotationActionId) return;
+        const annotationKey = annotation.id || annotation.uuid;
+        if (!annotationKey) {
+            setAnnotationError('This annotation cannot be voted on because it has no identifier.');
+            return;
+        }
+        setAnnotationActionId(annotationKey);
+        setAnnotationError('');
+        const existingVote = annotation.votes?.find((item) => (
+            Number(item.voter_id || item.user_id) === Number(currentUserId)
+        ));
+        const existingChoice = getAnnotationVoteChoice(existingVote?.vote);
+        const isRemovingVote = existingChoice === vote;
+        try {
+            if (isRemovingVote) {
+                await axios.delete(`${INAT_API_URL}/votes/unvote/annotation/${annotationKey}`, {
+                    headers: { Authorization: token },
+                });
+            } else {
+                await axios.post(
+                    `${INAT_API_URL}/votes/vote/annotation/${annotationKey}`,
+                    { vote: vote ? 'up' : 'down' },
+                    { headers: { Authorization: token } }
+                );
+            }
+            const previousScore = Number(annotation.vote_score) || 0;
+            const previousValue = existingChoice === undefined ? 0 : (existingChoice ? 1 : -1);
+            const newValue = isRemovingVote ? 0 : (vote ? 1 : -1);
+            setDetailsObservation((current) => ({
+                ...current,
+                annotations: (current?.annotations || []).map((item) => {
+                    if ((item.id || item.uuid) !== annotationKey) return item;
+                    const votes = (item.votes || []).filter((itemVote) => (
+                        Number(itemVote.voter_id || itemVote.user_id) !== Number(currentUserId)
+                    ));
+                    if (!isRemovingVote) votes.push({ voter_id: currentUserId, vote });
+                    return { ...item, votes, vote_score: previousScore + newValue - previousValue };
+                }),
+            }));
+        } catch (error) {
+            console.error('Failed to vote on annotation:', error);
+            setAnnotationError(`Could not save your vote: ${getApiErrorMessage(error)}`);
+        } finally {
+            setAnnotationActionId(null);
+        }
+    };
+
+    const submitAnnotation = async () => {
+        if (!activeObs || !annotationAttributeId || !annotationValueId || annotationSubmitting) return;
+        setAnnotationSubmitting(true);
+        setAnnotationError('');
+        try {
+            const response = await axios.post(`${INAT_API_URL}/annotations`, {
+                annotation: {
+                    resource_type: 'Observation',
+                    resource_id: activeObs.id,
+                    controlled_attribute_id: annotationAttributeId,
+                    controlled_value_id: annotationValueId,
+                },
+            }, { headers: { Authorization: token } });
+            const responseData = response.data?.results?.[0]
+                || response.data?.annotation
+                || response.data;
+            const newAnnotation = {
+                ...responseData,
+                uuid: responseData?.uuid,
+                controlled_attribute_id: responseData?.controlled_attribute_id || annotationAttributeId,
+                controlled_value_id: responseData?.controlled_value_id || annotationValueId,
+                user_id: currentUserId,
+                user: responseData?.user || { id: currentUserId },
+                votes: responseData?.votes || [],
+                vote_score: responseData?.vote_score || 0,
+            };
+            if (!newAnnotation.uuid && !newAnnotation.id) {
+                throw new Error('iNaturalist did not return an annotation identifier.');
+            }
+            const newAnnotationKey = newAnnotation.id || newAnnotation.uuid;
+            setDetailsObservation((current) => ({
+                ...current,
+                annotations: [
+                    newAnnotation,
+                    ...(current?.annotations || []).filter(
+                        (item) => (item.id || item.uuid) !== newAnnotationKey
+                    ),
+                ],
+            }));
+            try {
+                await refreshDetailsObservation();
+            } catch (error) {
+                console.error('Annotation was added, but observation details could not be refreshed:', error);
+                setAnnotationError(`Annotation was added, but the list could not be refreshed: ${getApiErrorMessage(error)}`);
+            }
+            setDetailsObservation((current) => {
+                const annotations = current?.annotations || [];
+                return annotations.some((item) => (item.id || item.uuid) === newAnnotationKey)
+                    ? current
+                    : { ...current, annotations: [newAnnotation, ...annotations] };
+            });
+            setAnnotationAttributeId(null);
+            setAnnotationValueId(null);
+            setShowAttributeOptions(false);
+            setShowValueOptions(false);
+        } catch (error) {
+            console.error('Failed to suggest annotation:', error);
+            setAnnotationError(`Could not add that annotation: ${getApiErrorMessage(error)}`);
+        } finally {
+            setAnnotationSubmitting(false);
+        }
+    };
+
+    const removeAnnotation = async (annotation) => {
+        const annotationKey = annotation.id || annotation.uuid;
+        if (!annotationKey || !currentUserId || annotationActionId) return;
+        setAnnotationActionId(annotationKey);
+        setAnnotationError('');
+        try {
+            await axios.delete(`${INAT_API_URL}/annotations/${annotationKey}`, {
+                headers: { Authorization: token },
+            });
+            setDetailsObservation((current) => ({
+                ...current,
+                annotations: (current?.annotations || []).filter(
+                    (item) => (item.id || item.uuid) !== annotationKey
+                ),
+            }));
+        } catch (error) {
+            console.error('Failed to remove annotation:', error);
+            setAnnotationError(`Could not remove annotation: ${getApiErrorMessage(error)}`);
+        } finally {
+            setAnnotationActionId(null);
+        }
+    };
+
+    const addObservationToProject = async (project) => {
+        if (!activeObs || projectActionId) return;
+        setProjectActionId(project.id);
+        setProjectActionError('');
+        try {
+            const response = await axios.post(`${INAT_API_URL}/project_observations`, {
+                observation_id: activeObs.id,
+                project_id: project.id,
+            }, { headers: { Authorization: token } });
+            const association = response.data?.project_observation
+                || response.data?.results?.[0]
+                || response.data;
+            const associationKey = `${activeObs.id}:${project.id}`;
+            setUserAddedProjectAssociations((current) => ({
+                ...current,
+                [associationKey]: association?.id || null,
+            }));
+            setDetailsObservation((current) => ({
+                ...current,
+                project_ids: [...new Set([...getObservationProjectIds(current), project.id])],
+                project_observations: [
+                    ...(current?.project_observations || []).filter(
+                        (item) => Number(item.project_id || item.project?.id) !== Number(project.id)
+                    ),
+                    { ...(association || {}), project_id: project.id, project },
+                ],
+            }));
+            setProjects((current) => current.some((item) => Number(item.id) === Number(project.id))
+                ? current
+                : [...current, project]);
+            setUserProjectResults((current) => current.filter((item) => item.id !== project.id));
+        } catch (error) {
+            console.error('Failed to add observation to project:', error);
+            setProjectActionError(
+                `Could not add this observation to ${project.title}: ${getApiErrorMessage(error)}`
+            );
+        } finally {
+            setProjectActionId(null);
+        }
+    };
+
+    const removeObservationFromProject = async (project) => {
+        if (!activeObs
+            || projectActionId) return;
+        const associationKey = `${activeObs.id}:${project.id}`;
+        if (!Object.prototype.hasOwnProperty.call(userAddedProjectAssociations, associationKey)) return;
+        setProjectActionId(project.id);
+        setProjectActionError('');
+        try {
+            let associationId = userAddedProjectAssociations[associationKey];
+            if (!associationId) {
+                const observationResponse = await axios.get(
+                    `${INAT_API_URL}/observations/${activeObs.id}`,
+                    {
+                        headers: { Authorization: token },
+                        params: { include_new_projects: true },
+                    }
+                );
+                const observationData = Array.isArray(observationResponse.data?.results)
+                    ? observationResponse.data.results[0]
+                    : observationResponse.data;
+                associationId = observationData?.project_observations?.find(
+                    (item) => Number(item.project_id || item.project?.id) === Number(project.id)
+                )?.id;
+            }
+            if (!associationId) {
+                throw new Error('The project membership could not be found for removal.');
+            }
+            await axios.delete(`${INAT_API_URL}/project_observations/${associationId}`, {
+                headers: { Authorization: token },
+            });
+            setUserAddedProjectAssociations((current) => {
+                const next = { ...current };
+                delete next[associationKey];
+                return next;
+            });
+            setDetailsObservation((current) => ({
+                ...current,
+                project_ids: getObservationProjectIds(current).filter(
+                    (id) => Number(id) !== Number(project.id)
+                ),
+                project_ids_with_curator_id: (current?.project_ids_with_curator_id || []).filter(
+                    (id) => Number(id) !== Number(project.id)
+                ),
+                project_ids_without_curator_id: (current?.project_ids_without_curator_id || []).filter(
+                    (id) => Number(id) !== Number(project.id)
+                ),
+                project_observations: (current?.project_observations || []).filter(
+                    (item) => Number(item.project_id || item.project?.id) !== Number(project.id)
+                ),
+                non_traditional_projects: (current?.non_traditional_projects || []).filter(
+                    (item) => Number(item.project?.id) !== Number(project.id)
+                ),
+            }));
+            setProjects((current) => current.filter(
+                (item) => Number(item.id) !== Number(project.id)
+            ));
+        } catch (error) {
+            console.error('Failed to remove observation from project:', error);
+            setProjectActionError(
+                `Could not remove this observation from ${project.title}: ${getApiErrorMessage(error)}`
+            );
+        } finally {
+            setProjectActionId(null);
+        }
+    };
+
     const handleSwipeTop = (index) => {
         const obs = observations[index];
         console.log(`Wants to view details for observation: ${obs.id}`);
@@ -472,10 +1007,26 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
             </View>
 
             {/* SUGGEST ID MODAL (Appears on Swipe Right) */}
-            <Modal visible={modalVisible && !mapModalVisible} animationType="slide" transparent={true}>
+            <Modal
+                visible={modalVisible && !mapModalVisible && !detailsModalVisible}
+                animationType="slide"
+                transparent={true}
+            >
                 <View style={styles.modalOverlay}>
                     <View style={styles.modalContent}>
-                        <Text style={styles.modalTitle}>Suggest an Identification</Text>
+                        <View style={styles.modalTitleRow}>
+                            <Text style={styles.modalTitle}>Suggest an Identification</Text>
+                            <TouchableOpacity
+                                style={styles.mapCloseButton}
+                                onPress={closeModal}
+                                accessibilityRole="button"
+                                accessibilityLabel="Close suggest identification"
+                            >
+                                <Text style={[styles.mapCloseIcon, !fontsLoaded && styles.mapCloseFallback]}>
+                                    {fontsLoaded ? '\uF00D' : '×'}
+                                </Text>
+                            </TouchableOpacity>
+                        </View>
 
                         <View style={styles.timelineContainer}>
                             {identificationsLoading ? (
@@ -647,11 +1198,18 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
                                 </Text>
                             </TouchableOpacity>
                             <TouchableOpacity
-                                style={styles.cancelButton}
-                                onPress={closeModal}
+                                style={styles.mapButton}
+                                onPress={() => {
+                                    setCommentExpanded(false);
+                                    Keyboard.dismiss();
+                                    if (activeObs) loadObservationDetails(activeObs);
+                                }}
                                 accessibilityRole="button"
+                                accessibilityLabel="Show observation annotations, projects, and copyright"
                             >
-                                <Text style={styles.cancelButtonText}>Cancel</Text>
+                                <Text style={[styles.mapButtonIcon, !fontsLoaded && styles.mapButtonFallback]}>
+                                    {fontsLoaded ? '\uF129' : 'Info'}
+                                </Text>
                             </TouchableOpacity>
                             <TouchableOpacity
                                 style={[styles.submitButton, !selectedTaxon && styles.submitButtonDisabled]}
@@ -663,6 +1221,371 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
                             </TouchableOpacity>
                         </View>
                     </View>
+                </View>
+            </Modal>
+            <Modal
+                visible={detailsModalVisible}
+                animationType="slide"
+                onRequestClose={() => {
+                    detailsRequestIdRef.current += 1;
+                    setDetailsModalVisible(false);
+                }}
+            >
+                <View style={styles.detailsScreen}>
+                    <View style={styles.detailsHeader}>
+                        <Text style={styles.detailsTitle}>Observation details</Text>
+                        <TouchableOpacity
+                            style={styles.mapCloseButton}
+                            onPress={() => {
+                                detailsRequestIdRef.current += 1;
+                                setDetailsModalVisible(false);
+                            }}
+                            accessibilityRole="button"
+                            accessibilityLabel="Close observation details"
+                        >
+                            <Text style={[styles.mapCloseIcon, !fontsLoaded && styles.mapCloseFallback]}>
+                                {fontsLoaded ? '\uF00D' : '×'}
+                            </Text>
+                        </TouchableOpacity>
+                    </View>
+                    <ScrollView
+                        style={styles.detailsScroll}
+                        contentContainerStyle={styles.detailsContent}
+                        keyboardShouldPersistTaps="handled"
+                    >
+                        {detailsLoading && (
+                            <ActivityIndicator size="small" color="#74ac00" style={styles.historyLoading} />
+                        )}
+                        {detailsError ? (
+                            <Text style={styles.detailsError}>{detailsError}</Text>
+                        ) : null}
+
+                        <Text style={styles.detailsSectionTitle}>Annotations</Text>
+                        {annotationTermsError ? (
+                            <Text style={styles.detailsError}>
+                                Annotation options are unavailable: {annotationTermsError}
+                            </Text>
+                        ) : null}
+                        {(detailsObservation?.annotations || []).length === 0 ? (
+                            <Text style={styles.detailsMuted}>No annotations yet.</Text>
+                        ) : (
+                            (detailsObservation?.annotations || []).map((annotation, index) => {
+                                const annotationTerm = annotationTerms.find(
+                                    (term) => Number(term.id) === Number(annotation.controlled_attribute_id)
+                                );
+                                const annotationValue = annotationTerm?.values?.find(
+                                    (value) => Number(value.id) === Number(annotation.controlled_value_id)
+                                );
+                                const annotationKey = annotation.id || annotation.uuid || index;
+                                const userVote = getAnnotationVoteChoice(annotation.votes?.find((item) => (
+                                    Number(item.voter_id || item.user_id) === Number(currentUserId)
+                                ))?.vote);
+                                const votes = annotation.votes || [];
+                                const agreeCount = votes.filter(
+                                    (item) => getAnnotationVoteChoice(item.vote) === true
+                                ).length;
+                                const disagreeCount = votes.filter(
+                                    (item) => getAnnotationVoteChoice(item.vote) === false
+                                ).length;
+                                return (
+                                    <View key={String(annotationKey)} style={styles.annotationCard}>
+                                        <Text style={styles.annotationHeading}>
+                                            {annotationTerm?.label || `Annotation ${annotation.controlled_attribute_id}`}
+                                            {': '}
+                                            {annotationValue?.label || `Value ${annotation.controlled_value_id}`}
+                                        </Text>
+                                        <View style={styles.annotationAuthorRow}>
+                                            <Text style={styles.detailsMuted}>
+                                                {annotation.user?.login || 'an iNaturalist user'}
+                                            </Text>
+                                        </View>
+                                        {Number(annotation.user_id || annotation.user?.id) === Number(currentUserId)
+                                            && (
+                                                <TouchableOpacity
+                                                    style={styles.annotationRemoveButton}
+                                                    onPress={() => removeAnnotation(annotation)}
+                                                    disabled={annotationActionId === annotationKey}
+                                                    accessibilityRole="button"
+                                                    accessibilityLabel="Remove your annotation"
+                                                >
+                                                    <Text style={[
+                                                        styles.annotationRemoveIcon,
+                                                        annotationActionId === annotationKey && styles.actionIconDisabled,
+                                                    ]}>
+                                                        {fontsLoaded ? '\uF00D' : '×'}
+                                                    </Text>
+                                                </TouchableOpacity>
+                                            )}
+                                        <View style={styles.annotationVotes}>
+                                            <TouchableOpacity
+                                                style={[
+                                                    styles.annotationVoteButton,
+                                                    userVote === true && styles.annotationVoteSelected,
+                                                ]}
+                                                onPress={() => voteOnAnnotation(annotation, true)}
+                                                disabled={!currentUserId || annotationActionId === annotationKey}
+                                                accessibilityRole="button"
+                                                accessibilityLabel="Agree with annotation"
+                                            >
+                                                <Text style={[styles.annotationVoteIcon, styles.annotationAgreeIcon]}>
+                                                    {'\uF06C'}
+                                                </Text>
+                                                <Text style={styles.annotationVoteText}>{agreeCount}</Text>
+                                            </TouchableOpacity>
+                                            <TouchableOpacity
+                                                style={[
+                                                    styles.annotationVoteButton,
+                                                    userVote === false && styles.annotationVoteSelected,
+                                                ]}
+                                                onPress={() => voteOnAnnotation(annotation, false)}
+                                                disabled={!currentUserId || annotationActionId === annotationKey}
+                                                accessibilityRole="button"
+                                                accessibilityLabel="Disagree with annotation"
+                                            >
+                                                <View style={styles.annotationDisagreeIconContainer}>
+                                                    <Text style={[styles.annotationVoteIcon, styles.annotationDisagreeIcon]}>
+                                                        {'\uF06C'}
+                                                    </Text>
+                                                    <View style={styles.annotationDisagreeBadge}>
+                                                        <Text style={styles.annotationDisagreeBadgeIcon}>{'\uF00D'}</Text>
+                                                    </View>
+                                                </View>
+                                                <Text style={styles.annotationVoteText}>{disagreeCount}</Text>
+                                            </TouchableOpacity>
+                                        </View>
+                                    </View>
+                                );
+                            })
+                        )}
+
+                        <Text style={styles.detailsSubheading}>Suggest an annotation</Text>
+                        <TouchableOpacity
+                            style={styles.detailSelect}
+                            onPress={() => {
+                                setShowAttributeOptions((visible) => !visible);
+                                setShowValueOptions(false);
+                            }}
+                            accessibilityRole="button"
+                        >
+                            <Text style={styles.detailSelectText}>
+                                {selectedAnnotationTerm?.label || 'Choose an annotation'}
+                            </Text>
+                            <Text style={styles.detailSelectChevron}>⌄</Text>
+                        </TouchableOpacity>
+                        {showAttributeOptions && (
+                            <View style={styles.detailOptions}>
+                                {availableAnnotationTerms.map((term) => (
+                                    <TouchableOpacity
+                                        key={term.id}
+                                        style={styles.detailOption}
+                                        onPress={() => {
+                                            setAnnotationAttributeId(term.id);
+                                            setAnnotationValueId(null);
+                                            setShowAttributeOptions(false);
+                                            setShowValueOptions(true);
+                                        }}
+                                        accessibilityRole="button"
+                                    >
+                                        <Text style={styles.detailOptionText}>{term.label}</Text>
+                                    </TouchableOpacity>
+                                ))}
+                            </View>
+                        )}
+                        {selectedAnnotationTerm && (
+                            <>
+                                <TouchableOpacity
+                                    style={styles.detailSelect}
+                                    onPress={() => setShowValueOptions((visible) => !visible)}
+                                    accessibilityRole="button"
+                                >
+                                    <Text style={styles.detailSelectText}>
+                                        {selectedAnnotationValue?.label || 'Choose a value'}
+                                    </Text>
+                                    <Text style={styles.detailSelectChevron}>⌄</Text>
+                                </TouchableOpacity>
+                                {showValueOptions && (
+                                    <View style={styles.detailOptions}>
+                                        {getApplicableAnnotationValues(
+                                            selectedAnnotationTerm,
+                                            detailsObservation?.taxon
+                                        ).map((value) => (
+                                            <TouchableOpacity
+                                                key={value.id}
+                                                style={styles.detailOption}
+                                                onPress={() => {
+                                                    setAnnotationValueId(value.id);
+                                                    setShowValueOptions(false);
+                                                }}
+                                                accessibilityRole="button"
+                                            >
+                                                <Text style={styles.detailOptionText}>{value.label}</Text>
+                                            </TouchableOpacity>
+                                        ))}
+                                    </View>
+                                )}
+                            </>
+                        )}
+                        <TouchableOpacity
+                            style={[
+                                styles.submitButton,
+                                styles.detailsActionButton,
+                                (!annotationAttributeId || !annotationValueId || annotationSubmitting)
+                                && styles.submitButtonDisabled,
+                            ]}
+                            onPress={submitAnnotation}
+                            disabled={!annotationAttributeId || !annotationValueId || annotationSubmitting}
+                            accessibilityRole="button"
+                        >
+                            <Text style={styles.submitButtonText}>
+                                {annotationSubmitting ? 'Adding…' : 'Suggest annotation'}
+                            </Text>
+                        </TouchableOpacity>
+                        {annotationError ? <Text style={styles.detailsError}>{annotationError}</Text> : null}
+
+                        <Text style={styles.detailsSectionTitle}>Projects</Text>
+                        <TextInput
+                            style={styles.projectSearchInput}
+                            value={projectQuery}
+                            onChangeText={setProjectQuery}
+                            placeholder="Search your projects..."
+                            placeholderTextColor="#888"
+                            accessibilityLabel="Search projects you belong to"
+                        />
+                        {projectsLoading && <ActivityIndicator size="small" color="#74ac00" />}
+                        {projectsError ? <Text style={styles.detailsError}>{projectsError}</Text> : null}
+                        {userProjectResults.map((project) => {
+                            const alreadyAdded = getObservationProjectIds(detailsObservation).some(
+                                (id) => Number(id) === Number(project.id)
+                            );
+                            return (
+                                <View key={project.id} style={styles.projectRow}>
+                                    <Image
+                                        source={{
+                                            uri: project.icon_url
+                                                || project.icon
+                                                || 'https://www.inaturalist.org/attachment_defaults/general/span2.png',
+                                        }}
+                                        style={styles.projectIcon}
+                                        accessibilityLabel={`${project.title} project icon`}
+                                    />
+                                    <Text style={styles.projectName}>{project.title}</Text>
+                                    {alreadyAdded ? (
+                                        Object.prototype.hasOwnProperty.call(
+                                            userAddedProjectAssociations,
+                                            `${activeObs?.id}:${project.id}`
+                                        ) ? (
+                                            <TouchableOpacity
+                                                style={styles.projectRemoveButton}
+                                                onPress={() => removeObservationFromProject(project)}
+                                                disabled={projectActionId === project.id}
+                                                accessibilityRole="button"
+                                                accessibilityLabel={`Remove observation from ${project.title}`}
+                                            >
+                                                <Text style={[
+                                                    styles.projectRemoveIcon,
+                                                    projectActionId === project.id && styles.actionIconDisabled,
+                                                ]}>
+                                                    {fontsLoaded ? '\uF00D' : '×'}
+                                                </Text>
+                                            </TouchableOpacity>
+                                        ) : (
+                                            <Text style={styles.projectAdded}>Added</Text>
+                                        )
+                                    ) : (
+                                        <TouchableOpacity
+                                            style={styles.projectAddButton}
+                                            onPress={() => addObservationToProject(project)}
+                                            disabled={projectActionId === project.id}
+                                            accessibilityRole="button"
+                                            accessibilityLabel={`Add observation to ${project.title}`}
+                                        >
+                                            <Text style={styles.projectAddText}>
+                                                {projectActionId === project.id ? 'Adding…' : 'Add'}
+                                            </Text>
+                                        </TouchableOpacity>
+                                    )}
+                                </View>
+                            );
+                        })}
+                        {userProjectResults.length === 0 && !projectsLoading && !projectsError ? (
+                            projectQuery.trim().length > 0 ? (
+                                <Text style={styles.detailsMuted}>
+                                    {projectQuery.trim().length === 1
+                                        ? 'Enter at least 2 characters to search your projects.'
+                                        : 'No matching projects found in your memberships.'}
+                                </Text>
+                            ) : null
+                        ) : null}
+                        {projectActionError ? <Text style={styles.detailsError}>{projectActionError}</Text> : null}
+
+                        {observationProjectsError ? (
+                            <Text style={styles.detailsError}>
+                                Could not load this observation&apos;s projects: {observationProjectsError}
+                            </Text>
+                        ) : projects.length === 0 ? (
+                            <Text style={styles.detailsMuted}>No projects listed for this observation.</Text>
+                        ) : (
+                            projects.map((project) => (
+                                <View key={project.id} style={styles.existingProjectRow}>
+                                    <Image
+                                        source={{
+                                            uri: project.icon_url
+                                                || project.icon
+                                                || 'https://www.inaturalist.org/attachment_defaults/general/span2.png',
+                                        }}
+                                        style={styles.projectIcon}
+                                        accessibilityLabel={`${project.title || 'Project'} icon`}
+                                    />
+                                    <Text style={styles.existingProjectName}>
+                                        {project.title || `Project ${project.id}`}
+                                    </Text>
+                                    {Object.prototype.hasOwnProperty.call(
+                                        userAddedProjectAssociations,
+                                        `${activeObs?.id}:${project.id}`
+                                    ) ? (
+                                        <TouchableOpacity
+                                            style={styles.projectRemoveButton}
+                                            onPress={() => removeObservationFromProject(project)}
+                                            disabled={projectActionId === project.id}
+                                            accessibilityRole="button"
+                                            accessibilityLabel={`Remove observation from ${project.title || 'project'}`}
+                                        >
+                                            <Text style={[
+                                                styles.projectRemoveIcon,
+                                                projectActionId === project.id && styles.actionIconDisabled,
+                                            ]}>
+                                                {fontsLoaded ? '\uF00D' : '×'}
+                                            </Text>
+                                        </TouchableOpacity>
+                                    ) : null}
+                                </View>
+                            ))
+                        )}
+
+                        <Text style={styles.detailsSectionTitle}>Copyright &amp; attribution</Text>
+                        <Text style={styles.copyrightText}>
+                            Observation © {detailsObservation?.user?.name
+                                || detailsObservation?.user?.display_name
+                                || activeObs?.user?.name
+                                || activeObs?.user?.display_name
+                                || detailsObservation?.user?.login
+                                || activeObs?.user?.login
+                                || 'Unknown observer'}
+                            {' · '}
+                            <Text
+                                style={styles.copyrightLink}
+                                onPress={() => openCopyrightLicense(
+                                    getLicenseDetails(detailsObservation?.license_code).url
+                                )}
+                                accessibilityRole="link"
+                            >
+                                {getLicenseDetails(detailsObservation?.license_code).rightsText}
+                            </Text>
+                        </Text>
+                        {copyrightLinkError ? (
+                            <Text style={styles.detailsError}>{copyrightLinkError}</Text>
+                        ) : null}
+                    </ScrollView>
                 </View>
             </Modal>
             <Modal
@@ -689,9 +1612,9 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
                             style={styles.map}
                             coordinates={activeObsCoordinates}
                             title={
-                                    activeObs?.taxon?.preferred_common_name
-                                    || activeObs?.taxon?.name
-                                    || 'Observation'
+                                activeObs?.taxon?.preferred_common_name
+                                || activeObs?.taxon?.name
+                                || 'Observation'
                             }
                         />
                     ) : (
@@ -712,7 +1635,7 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
                     </View>
                 </View>
             </Modal>
-        </View>
+        </View >
     );
 }
 
@@ -732,7 +1655,13 @@ const styles = StyleSheet.create({
         borderTopRightRadius: 20,
         maxHeight: '90%',
     },
-    modalTitle: { fontSize: 18, fontWeight: 'bold', color: '#333', marginBottom: 15 },
+    modalTitleRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        marginBottom: 15,
+    },
+    modalTitle: { flex: 1, fontSize: 18, fontWeight: 'bold', color: '#333' },
     timelineContainer: { flex: 1, minHeight: 0 },
     historyLoading: { marginVertical: 18 },
     historyMessage: { marginBottom: 16 },
@@ -810,6 +1739,170 @@ const styles = StyleSheet.create({
     },
     mapButtonIcon: { color: '#555', fontFamily: 'FontAwesome', fontSize: 18 },
     mapButtonFallback: { fontFamily: undefined, fontSize: 11, fontWeight: '600' },
+    detailsScreen: { flex: 1, backgroundColor: '#fff' },
+    detailsHeader: {
+        minHeight: 60,
+        paddingHorizontal: 20,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        borderBottomWidth: 1,
+        borderBottomColor: '#eee',
+    },
+    detailsTitle: { color: '#333', fontSize: 18, fontWeight: 'bold' },
+    detailsScroll: { flex: 1 },
+    detailsContent: { padding: 20, paddingBottom: 36 },
+    detailsSectionTitle: {
+        color: '#333',
+        fontSize: 17,
+        fontWeight: 'bold',
+        marginTop: 16,
+        marginBottom: 10,
+    },
+    detailsSubheading: {
+        color: '#333',
+        fontSize: 15,
+        fontWeight: '600',
+        marginBottom: 8,
+    },
+    detailsMuted: { color: '#777', fontSize: 13, marginBottom: 8 },
+    detailsError: { color: '#a33', fontSize: 13, marginVertical: 6 },
+    annotationCard: {
+        position: 'relative',
+        padding: 12,
+        paddingBottom: 16,
+        marginBottom: 8,
+        borderWidth: 1,
+        borderColor: '#e8e8e8',
+        borderRadius: 10,
+        backgroundColor: '#fafafa',
+    },
+    annotationHeading: { color: '#333', fontSize: 15, fontWeight: '600', marginBottom: 4 },
+    annotationAuthorRow: {
+        minHeight: 24,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+    },
+    annotationRemoveButton: {
+        position: 'absolute',
+        top: 4,
+        right: 6,
+        width: 28,
+        height: 28,
+        alignItems: 'center',
+        justifyContent: 'center',
+        zIndex: 1,
+    },
+    annotationRemoveIcon: { color: '#a33', fontFamily: 'FontAwesome', fontSize: 15 },
+    actionIconDisabled: { opacity: 0.45 },
+    annotationVotes: {
+        position: 'absolute',
+        right: 8,
+        bottom: 7,
+        flexDirection: 'row',
+        gap: 5,
+    },
+    annotationVoteButton: {
+        flexDirection: 'row',
+        gap: 4,
+        paddingHorizontal: 7,
+        paddingVertical: 3,
+        borderRadius: 12,
+        backgroundColor: '#f0f0f0',
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    annotationVoteSelected: { backgroundColor: '#e8f1d7' },
+    annotationVoteText: { color: '#444', fontSize: 11, fontWeight: '600' },
+    annotationVoteIcon: { fontFamily: 'FontAwesome', fontSize: 14 },
+    annotationAgreeIcon: { color: '#74ac00' },
+    annotationDisagreeIconContainer: {
+        width: 15,
+        height: 15,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    annotationDisagreeIcon: { color: '#d9534f' },
+    annotationDisagreeBadge: {
+        position: 'absolute',
+        top: -2,
+        right: -3,
+        width: 8,
+        height: 8,
+        borderRadius: 4,
+        backgroundColor: '#d9534f',
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    annotationDisagreeBadgeIcon: { color: '#fff', fontFamily: 'FontAwesome', fontSize: 5 },
+    detailSelect: {
+        minHeight: 44,
+        paddingHorizontal: 12,
+        borderWidth: 1,
+        borderColor: '#ddd',
+        borderRadius: 8,
+        backgroundColor: '#f8f8f8',
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        marginBottom: 8,
+    },
+    detailSelectText: { color: '#444', fontSize: 14 },
+    detailSelectChevron: { color: '#777', fontSize: 20 },
+    detailOptions: {
+        maxHeight: 200,
+        borderWidth: 1,
+        borderColor: '#e5e5e5',
+        borderRadius: 8,
+        marginBottom: 8,
+        overflow: 'hidden',
+    },
+    detailOption: { paddingVertical: 11, paddingHorizontal: 12, borderBottomWidth: 1, borderBottomColor: '#eee' },
+    detailOptionText: { color: '#444', fontSize: 14 },
+    detailsActionButton: { alignSelf: 'flex-start', marginTop: 6, marginBottom: 8 },
+    projectSearchInput: {
+        minHeight: 44,
+        paddingHorizontal: 12,
+        borderWidth: 1,
+        borderColor: '#ddd',
+        borderRadius: 8,
+        backgroundColor: '#f8f8f8',
+        color: '#333',
+        marginBottom: 8,
+    },
+    projectRow: {
+        minHeight: 48,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: 12,
+        borderBottomWidth: 1,
+        borderBottomColor: '#eee',
+    },
+    projectIcon: { width: 32, height: 32, backgroundColor: '#eee' },
+    projectName: { flex: 1, color: '#444', fontSize: 14 },
+    projectAdded: { color: '#568300', fontSize: 13, fontWeight: '600' },
+    projectRemoveButton: {
+        width: 32,
+        height: 32,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    projectRemoveIcon: { color: '#a33', fontFamily: 'FontAwesome', fontSize: 14 },
+    projectAddButton: {
+        minWidth: 56,
+        paddingHorizontal: 12,
+        paddingVertical: 7,
+        alignItems: 'center',
+        borderRadius: 16,
+        backgroundColor: '#74ac00',
+    },
+    projectAddText: { color: '#fff', fontSize: 13, fontWeight: '600' },
+    existingProjectRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 5 },
+    existingProjectName: { flex: 1, color: '#444', fontSize: 14 },
+    copyrightText: { color: '#666', fontSize: 13, lineHeight: 19, marginBottom: 6 },
+    copyrightLink: { color: '#568300', textDecorationLine: 'underline' },
     mapModal: { flex: 1, backgroundColor: '#fff' },
     mapHeader: {
         minHeight: 60,
