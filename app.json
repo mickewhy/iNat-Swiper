@@ -6,7 +6,7 @@
     "orientation": "portrait",
     "icon": "./assets/images/inaturalist-logo.png",
     "scheme": "inatswiper",
-    "userInterfaceStyle": "automatic",
+    "userInterfaceStyle": "light",
     "ios": {
       "icon": "./assets/expo.icon"
     },
