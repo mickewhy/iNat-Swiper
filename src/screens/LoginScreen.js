@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFonts } from 'expo-font';
+import * as Linking from 'expo-linking';
 import { SymbolView } from 'expo-symbols';
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
@@ -47,11 +48,17 @@ export default function LoginScreen({ onLoginSuccess }) {
                 />
             </View>
             {/* link to API token documentation */}
-            <a href="https://www.inaturalist.org/users/api_token" target="_blank" rel="noopener noreferrer">
+            <TouchableOpacity
+                onPress={() => {
+                    Linking.openURL('https://www.inaturalist.org/users/api_token')
+                        .catch((error) => console.error('Failed to open API token documentation:', error));
+                }}
+                accessibilityRole="link"
+            >
                 <Text style={[styles.link, fontsLoaded && styles.latoRegular]}>
                     Need an API token?
                 </Text>
-            </a>
+            </TouchableOpacity>
             <TouchableOpacity
                 style={styles.button}
                 onPress={saveToken}

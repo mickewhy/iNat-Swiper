@@ -1,6 +1,6 @@
 import { useFonts } from 'expo-font';
 import { useState } from 'react';
-import { Modal, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Image, Modal, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
 const fontAwesomeFont = require('../../assets/fonts/fontawesome-webfont.ttf');
 
@@ -248,9 +248,9 @@ export default function FiltersScreen({ initialFilters, onApply, onCancel }) {
                                 }}
                             >
 
-                                <img
-                                    src={taxon.link}
-                                    style={{ maxWidth: 20, maxHeight: 20, marginRight: 10 }}
+                                <Image
+                                    source={{ uri: taxon.link }}
+                                    style={{ width: 20, height: 20, marginRight: 10 }}
                                 />
                                 <Text style={[
                                     styles.filterText,
@@ -391,10 +391,10 @@ export default function FiltersScreen({ initialFilters, onApply, onCancel }) {
 
                         {/* Sort Order Trigger */}
                         <TouchableOpacity
-                            style={[styles.dropdownTrigger, sortOrder && !(sortOrder == 'desc' && !sortBy) && styles.filterOptionSelected]}
+                            style={[styles.dropdownTrigger, sortOrder && !(sortOrder === 'desc' && !sortBy) && styles.filterOptionSelected]}
                             onPress={() => setActiveDropdown('sortOrder')}
                         >
-                            <Text style={[styles.dropdownValue, sortOrder && !(sortOrder == 'desc' && !sortBy) && styles.filterTextSelected]}>
+                            <Text style={[styles.dropdownValue, sortOrder && !(sortOrder === 'desc' && !sortBy) && styles.filterTextSelected]}>
                                 {sortOrder === 'asc' ? 'Ascending' : sortOrder === 'desc' ? 'Descending' : 'None'}
                             </Text>
                         </TouchableOpacity>

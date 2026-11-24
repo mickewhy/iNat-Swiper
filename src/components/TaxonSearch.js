@@ -8,36 +8,42 @@ export default function TaxonSearch({ onSelectTaxon, onFocus, compact = false })
   const [loading, setLoading] = useState(false);
   const [selected, setSelected] = useState(null);
 
-  // Debounce by waiting 500ms after the user stops typing before API call
   useEffect(() => {
-    const debounce = setTimeout(() => {
-      if (query.length > 2 && !selected) {
-        fetchTaxa();
-      } else if (query.length <= 2) {
-        setResults([]);
+    if (query.length <= 2 || selected) return undefined;
+
+    const controller = new AbortController();
+    const debounce = setTimeout(async () => {
+      setLoading(true);
+      try {
+        const response = await axios.get('https://api.inaturalist.org/v1/taxa/autocomplete', {
+          params: { q: query, per_page: 5 },
+          signal: controller.signal,
+        });
+        if (!controller.signal.aborted) {
+          setResults(response.data.results);
+        }
+      } catch (error) {
+        if (!controller.signal.aborted) {
+          console.error('Autocomplete error:', error);
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
       }
     }, 500);
 
-    return () => clearTimeout(debounce);
-  }, [query]);
-
-  const fetchTaxa = async () => {
-    setLoading(true);
-    try {
-      const response = await axios.get('https://api.inaturalist.org/v1/taxa/autocomplete', {
-        params: { q: query, per_page: 5 } // Fetch top 5 results
-      });
-      setResults(response.data.results);
-    } catch (error) {
-      console.error("Autocomplete error:", error);
-    }
-    setLoading(false);
-  };
+    return () => {
+      clearTimeout(debounce);
+      controller.abort();
+    };
+  }, [query, selected]);
 
   const handleSelect = (taxon) => {
     // Show the chosen name in the box, hide results, and pass data to parent
     setQuery(taxon.preferred_common_name || taxon.name);
     setResults([]);
+    setLoading(false);
     setSelected(taxon);
     onSelectTaxon(taxon);
   };
@@ -51,6 +57,8 @@ export default function TaxonSearch({ onSelectTaxon, onFocus, compact = false })
         onFocus={onFocus}
         onChangeText={(text) => {
           setQuery(text);
+          setResults([]);
+          setLoading(false);
           setSelected(null); // Reset selection if they keep typing
           onSelectTaxon(null);
         }}

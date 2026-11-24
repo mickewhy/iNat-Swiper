@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import axios from 'axios';
 import { useFonts } from 'expo-font';
 import * as Linking from 'expo-linking';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, Keyboard, Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import Swiper from 'react-native-deck-swiper';
 import ObservationCard from '../components/ObservationCard';
@@ -277,33 +277,7 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
         };
     }, []);
 
-    useEffect(() => {
-        // If the filters prop changes, reset and fetch again
-        requestIdRef.current += 1;
-        const requestId = requestIdRef.current;
-        pageRef.current = 0;
-        fetchingMoreRef.current = false;
-        hasMoreRef.current = true;
-        resumeAfterFetchRef.current = false;
-        observationsRef.current = [];
-        setupApp(requestId);
-        return () => {
-            requestIdRef.current += 1;
-        };
-    }, [filters]);
-
-    const setupApp = async (requestId) => {
-        const savedToken = await AsyncStorage.getItem('iNatToken');
-        if (!mountedRef.current || requestId !== requestIdRef.current) return;
-        setToken(savedToken);
-        if (savedToken) {
-            fetchObservations(savedToken, 1, false, requestId);
-        } else {
-            setLoading(false);
-        }
-    };
-
-    const fetchObservations = async (apiToken, page, append, requestId) => {
+    const fetchObservations = useCallback(async (apiToken, page, append, requestId) => {
         try {
             if (!append) {
                 setLoading(true);
@@ -358,7 +332,32 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
                 if (append) fetchingMoreRef.current = false;
             }
         }
-    };
+    }, [filters]);
+
+    const setupApp = useCallback(async (requestId) => {
+        const savedToken = await AsyncStorage.getItem('iNatToken');
+        if (!mountedRef.current || requestId !== requestIdRef.current) return;
+        setToken(savedToken);
+        if (savedToken) {
+            fetchObservations(savedToken, 1, false, requestId);
+        } else {
+            setLoading(false);
+        }
+    }, [fetchObservations]);
+
+    useEffect(() => {
+        requestIdRef.current += 1;
+        const requestId = requestIdRef.current;
+        pageRef.current = 0;
+        fetchingMoreRef.current = false;
+        hasMoreRef.current = true;
+        resumeAfterFetchRef.current = false;
+        observationsRef.current = [];
+        setupApp(requestId);
+        return () => {
+            requestIdRef.current += 1;
+        };
+    }, [filters, setupApp]);
 
     const loadMoreObservations = (resumeWhenReady = false) => {
         if (!token || !hasMoreRef.current) return;
@@ -577,10 +576,17 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
         const requestId = ++projectSearchRequestIdRef.current;
         const query = projectQuery.trim();
         if (query.length < 2) {
-            setUserProjectResults([]);
-            setProjectsLoading(false);
-            setProjectsError('');
-            return undefined;
+            const timeout = setTimeout(() => {
+                if (requestId === projectSearchRequestIdRef.current) {
+                    setUserProjectResults([]);
+                    setProjectsLoading(false);
+                    setProjectsError('');
+                }
+            }, 0);
+            return () => {
+                clearTimeout(timeout);
+                projectSearchRequestIdRef.current += 1;
+            };
         }
         const timeout = setTimeout(async () => {
             setProjectsLoading(true);
@@ -944,8 +950,14 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
                 {/* EMPTY STATE CONTENT */}
                 <View style={styles.emptyContainer}>
                     <View style={styles.emptyTextWrapper}>
-                        <Text style={styles.emptyTitle}>Sorry, that doesn't exist!</Text>
-                        <Text style={styles.emptySubtitle}>Even our dedicated search mole couldn't find anything!</Text>
+                        <Text style={styles.emptyTitle}>
+                            {observationsError ? 'Could not load observations' : "Sorry, that doesn't exist!"}
+                        </Text>
+                        <Text style={styles.emptySubtitle}>
+                            {observationsError
+                                ? 'Please check your connection and try again.'
+                                : "Even our dedicated search mole couldn't find anything!"}
+                        </Text>
                     </View>
                     <Image
                         source={require('../../assets/images/404mole.png')}
