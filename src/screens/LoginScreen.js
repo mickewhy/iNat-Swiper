@@ -115,7 +115,7 @@ const styles = StyleSheet.create({
     },
     link: {
         color: '#666',
-        textAlign: 'center',
+        textAlign: 'left',
         marginTop: 20,
     },
     latoRegular: {
