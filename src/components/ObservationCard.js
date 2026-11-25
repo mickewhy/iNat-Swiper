@@ -39,6 +39,7 @@ export default function ObservationCard({ observation, fontsLoaded }) {
           <Image
             source={{ uri: getImageUrl(photos[photoIndex].url) }}
             style={styles.image}
+            pointerEvents="none"
             contentFit="cover"
             cachePolicy="memory-disk"
             transition={150}
@@ -56,7 +57,7 @@ export default function ObservationCard({ observation, fontsLoaded }) {
         </View>
 
         {/* Progress bar at the top for images */}
-        <View style={styles.indicatorContainer}>
+        <View style={styles.indicatorContainer} pointerEvents="none">
           {photos.map((_, index) => (
             <View
               key={index}
