@@ -1047,9 +1047,9 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
                     backgroundColor="transparent"
                     cardHorizontalMargin={20}
                     cardVerticalMargin={120}
-                    stackSize={5}
+                    stackSize={10}
                     stackScale={6}
-                    stackSeparation={20}
+                    stackSeparation={28}
                     disableBottomSwipe={true}
                     // disableTopSwipe={true}
                     horizontalThreshold={50}
