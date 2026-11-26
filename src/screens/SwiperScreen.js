@@ -1695,15 +1695,6 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
                             </Text>
                         </View>
                     )}
-                    <View style={styles.mapFooter}>
-                        <TouchableOpacity
-                            style={styles.cancelButton}
-                            onPress={() => setMapModalVisible(false)}
-                            accessibilityRole="button"
-                        >
-                            <Text style={styles.cancelButtonText}>Close map</Text>
-                        </TouchableOpacity>
-                    </View>
                 </View>
             </Modal>
         </View >
@@ -1990,17 +1981,6 @@ const styles = StyleSheet.create({
     map: { flex: 1 },
     mapUnavailable: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
     mapUnavailableText: { color: '#666', fontSize: 15, textAlign: 'center' },
-    mapFooter: { padding: 16, alignItems: 'flex-end', borderTopWidth: 1, borderTopColor: '#eee' },
-    cancelButton: {
-        paddingVertical: 12,
-        paddingHorizontal: 18,
-        borderRadius: 100,
-        borderWidth: 1,
-        borderColor: '#ddd',
-        backgroundColor: '#f8f8f8',
-        alignItems: 'center',
-    },
-    cancelButtonText: { color: '#555', fontSize: 14, fontWeight: '600' },
     submitButton: {
         paddingVertical: 12,
         paddingHorizontal: 18,
