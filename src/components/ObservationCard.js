@@ -1,5 +1,5 @@
-import { useRef } from 'react';
 import { Image } from 'expo-image';
+import { useRef } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 function titleCase(str) {
@@ -22,10 +22,9 @@ export default function ObservationCard({
   const photos = observation?.photos || [];
   const hasPhotos = photos.length > 0;
 
-  // The smaller CDN size is sufficient for a mobile card and avoids oversized downloads.
   const getImageUrl = (url) => {
     if (!url) return null;
-    return url.replace('square', 'small');
+    return url.replace('square', 'medium');
   };
 
   return (
