@@ -87,7 +87,7 @@ export default function ObservationCard({
             <Text style={styles.identificationFallback}>ID</Text>
           )}
           <Text style={styles.identificationText}>
-            {observation.identifications?.length || 0}
+            {observation.identificationCount ?? observation.identifications?.length ?? 0}
           </Text>
         </View>
       </View>

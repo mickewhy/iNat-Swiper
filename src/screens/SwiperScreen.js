@@ -9,7 +9,8 @@ import ObservationCard from '../components/ObservationCard';
 import ObservationMap from '../components/ObservationMap';
 import TaxonSearch from '../components/TaxonSearch';
 
-const PAGE_SIZE = 10;
+const PAGE_SIZE = 30;
+const PREFETCH_THRESHOLD = 8;
 const inatIconsFont = require('../../assets/fonts/inaturalisticons.ttf');
 const fontAwesomeFont = require('../../assets/fonts/fontawesome-webfont.ttf');
 const INAT_API_URL = 'https://api.inaturalist.org/v1';
@@ -263,7 +264,15 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
     );
     const swiperCards = useMemo(
         () => observations.map((observation) => ({
-            ...observation,
+            id: observation.id,
+            photos: (observation.photos || []).map(({ url }) => ({ url })),
+            taxon: observation.taxon && {
+                preferred_common_name: observation.taxon.preferred_common_name,
+                name: observation.taxon.name,
+            },
+            species_guess: observation.species_guess,
+            user: observation.user && { login: observation.user.login },
+            identificationCount: observation.identifications?.length || 0,
             photoIndex: photoIndexes[observation.id] || 0,
         })),
         [observations, photoIndexes]
@@ -296,12 +305,12 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
                 pendingPhotoTouchRef.current = null;
             }
 
-            const requestParams = { per_page: 10, ...filters };
+            const requestParams = { reviewed: false, per_page: PAGE_SIZE, page, ...filters };
             const url = new URL('https://api.inaturalist.org/v1/observations');
             Object.keys(requestParams).forEach(key => url.searchParams.append(key, requestParams[key]));
             console.log("Fetching from URL:", url.toString());
             const response = await axios.get('https://api.inaturalist.org/v1/observations', {
-                params: { reviewed: false, per_page: PAGE_SIZE, page, ...filters },
+                params: requestParams,
                 headers: { Authorization: apiToken },
                 timeout: 20000,
             });
@@ -384,7 +393,7 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
 
     const handleSwipe = (index) => {
         pendingPhotoTouchRef.current = null;
-        if (index >= observationsRef.current.length - 3) {
+        if (index >= observationsRef.current.length - PREFETCH_THRESHOLD) {
             loadMoreObservations();
         }
     };
