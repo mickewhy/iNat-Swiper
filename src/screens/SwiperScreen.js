@@ -203,6 +203,7 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
     const hasMoreRef = useRef(true);
     const resumeAfterFetchRef = useRef(false);
     const swiperRef = useRef(null);
+    const pendingPhotoTouchRef = useRef(null);
     const requestIdRef = useRef(0);
     const mountedRef = useRef(false);
     const resumeTimerRef = useRef(null);
