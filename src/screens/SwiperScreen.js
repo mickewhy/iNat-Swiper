@@ -156,17 +156,20 @@ const formatIdentificationDate = (date) => {
         { unit: 'minute', seconds: 60 },
         { unit: 'second', seconds: 1 },
     ];
-    const formatter = new Intl.RelativeTimeFormat(undefined, {
-        numeric: 'always',
-        style: 'narrow',
-    });
+    const unitLabels = {
+        year: 'y',
+        month: 'mo',
+        week: 'w',
+        day: 'd',
+        hour: 'h',
+        minute: 'm',
+        second: 's',
+    };
 
     for (const interval of intervals) {
         if (Math.abs(elapsedSeconds) >= interval.seconds || interval.unit === 'second') {
-            return formatter.format(
-                Math.round(elapsedSeconds / interval.seconds),
-                interval.unit
-            );
+            const amount = Math.round(Math.abs(elapsedSeconds) / interval.seconds);
+            return `${amount}${unitLabels[interval.unit]} ago`;
         }
     }
 
