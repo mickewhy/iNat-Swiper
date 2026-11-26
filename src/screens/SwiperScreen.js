@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import axios from 'axios';
 import { useFonts } from 'expo-font';
 import * as Linking from 'expo-linking';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Image, Keyboard, Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import Swiper from 'react-native-deck-swiper';
 import ObservationCard from '../components/ObservationCard';
@@ -193,6 +193,7 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
         FontAwesome: fontAwesomeFont,
     });
     const [observations, setObservations] = useState([]);
+    const [photoIndexes, setPhotoIndexes] = useState({});
     const [observationsError, setObservationsError] = useState(false);
     const [token, setToken] = useState(null);
     const [loading, setLoading] = useState(true);
@@ -259,6 +260,13 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
         (term) => isTaxonApplicable(term, detailsObservation?.taxon)
             && getApplicableAnnotationValues(term, detailsObservation?.taxon).length > 0
     );
+    const swiperCards = useMemo(
+        () => observations.map((observation) => ({
+            ...observation,
+            photoIndex: photoIndexes[observation.id] || 0,
+        })),
+        [observations, photoIndexes]
+    );
 
     useEffect(() => {
         if (fontError) {
@@ -283,6 +291,8 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
                 setLoading(true);
                 setObservationsError(false);
                 setObservations([]);
+                setPhotoIndexes({});
+                pendingPhotoTouchRef.current = null;
             }
 
             const requestParams = { per_page: 10, ...filters };
@@ -372,9 +382,36 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
     };
 
     const handleSwipe = (index) => {
+        pendingPhotoTouchRef.current = null;
         if (index >= observationsRef.current.length - 3) {
             loadMoreObservations();
         }
+    };
+
+    const handleCardTap = (index) => {
+        const observation = observations[index];
+        const touch = pendingPhotoTouchRef.current;
+        pendingPhotoTouchRef.current = null;
+        if (
+            !observation
+            || !touch
+            || touch.cardIndex !== index
+            || touch.width <= 0
+        ) {
+            return;
+        }
+
+        const photos = observation.photos || [];
+        if (photos.length < 2) return;
+
+        setPhotoIndexes((currentIndexes) => {
+            const currentIndex = currentIndexes[observation.id] || 0;
+            const nextIndex = touch.locationX < touch.width / 2
+                ? Math.max(0, currentIndex - 1)
+                : Math.min(photos.length - 1, currentIndex + 1);
+            if (nextIndex === currentIndex) return currentIndexes;
+            return { ...currentIndexes, [observation.id]: nextIndex };
+        });
     };
 
     const handleSwipedAll = () => {
@@ -980,12 +1017,21 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
             <View style={styles.swiperWrapper}>
                 <Swiper
                     ref={swiperRef}
-                    cards={observations}
-                    renderCard={(card) => {
+                    cards={swiperCards}
+                    renderCard={(card, cardIndex) => {
                         if (!card) return null;
                         return (
                             <View style={styles.cardContainer}>
-                                <ObservationCard observation={card} fontsLoaded={fontsLoaded} />
+                                <ObservationCard
+                                    observation={card}
+                                    fontsLoaded={fontsLoaded}
+                                    photoIndex={card.photoIndex}
+                                    onPhotoTouchStart={(locationX, width) => {
+                                        pendingPhotoTouchRef.current = locationX == null
+                                            ? null
+                                            : { cardIndex, locationX, width };
+                                    }}
+                                />
                             </View>
                         );
                     }}
@@ -994,6 +1040,8 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
                     onSwipedTop={handleSwipeTop}
                     onSwiped={handleSwipe}
                     onSwipedAll={handleSwipedAll}
+                    onTapCard={handleCardTap}
+                    onTapCardDeadZone={20}
                     cardIndex={0}
                     backgroundColor="transparent"
                     cardHorizontalMargin={20}
@@ -1966,7 +2014,7 @@ const styles = StyleSheet.create({
         zIndex: 10,
         elevation: 10,
     },
-    swiperWrapper: { flex: 1 },
+    swiperWrapper: { flex: 1, position: 'relative', zIndex: 9 },
     swipeHintBar: {
         flexDirection: 'row',
         alignItems: 'center',

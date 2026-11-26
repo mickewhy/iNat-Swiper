@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useRef } from 'react';
 import { Image } from 'expo-image';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 function titleCase(str) {
   return str ? str
@@ -10,8 +10,13 @@ function titleCase(str) {
     .join(' ') : str;
 }
 
-export default function ObservationCard({ observation, fontsLoaded }) {
-  const [photoIndex, setPhotoIndex] = useState(0);
+export default function ObservationCard({
+  observation,
+  fontsLoaded,
+  photoIndex = 0,
+  onPhotoTouchStart,
+}) {
+  const photoFrameWidthRef = useRef(0);
 
   // iNat usually returns 1 or more photos
   const photos = observation?.photos || [];
@@ -23,18 +28,19 @@ export default function ObservationCard({ observation, fontsLoaded }) {
     return url.replace('square', 'small');
   };
 
-  // Handle tapping the left and right sides of the image
-  const handlePressLeft = () => {
-    if (photoIndex > 0) setPhotoIndex(photoIndex - 1);
-  };
-
-  const handlePressRight = () => {
-    if (photoIndex < photos.length - 1) setPhotoIndex(photoIndex + 1);
-  };
-
   return (
     <View style={styles.card}>
-      <View style={styles.photoFrame}>
+      <View
+        style={styles.photoFrame}
+        onLayout={({ nativeEvent }) => {
+          photoFrameWidthRef.current = nativeEvent.layout.width;
+        }}
+        onTouchStart={({ nativeEvent }) => {
+          if (hasPhotos) {
+            onPhotoTouchStart?.(nativeEvent.locationX, photoFrameWidthRef.current);
+          }
+        }}
+      >
         {hasPhotos ? (
           <Image
             source={{ uri: getImageUrl(photos[photoIndex].url) }}
@@ -49,12 +55,6 @@ export default function ObservationCard({ observation, fontsLoaded }) {
             <Text>No image available</Text>
           </View>
         )}
-
-        {/* Invisible Tap Zones overlaying the image */}
-        <View style={styles.tapZones}>
-          <TouchableOpacity style={styles.leftZone} onPress={handlePressLeft} activeOpacity={1} />
-          <TouchableOpacity style={styles.rightZone} onPress={handlePressRight} activeOpacity={1} />
-        </View>
 
         {/* Progress bar at the top for images */}
         <View style={styles.indicatorContainer} pointerEvents="none">
@@ -71,7 +71,10 @@ export default function ObservationCard({ observation, fontsLoaded }) {
       </View>
 
       {/* Observation details (bottom overlay) */}
-      <View style={styles.details}>
+      <View
+        style={styles.details}
+        onTouchStart={() => onPhotoTouchStart?.()}
+      >
         <Text style={styles.speciesText} numberOfLines={1} ellipsizeMode="tail">
           {titleCase(observation.taxon?.preferred_common_name) || titleCase(observation.taxon?.name) || titleCase(observation.species_guess) || "Unknown Species"}
         </Text>
@@ -147,10 +150,6 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: 'bold',
   },
-
-  tapZones: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, flexDirection: 'row' },
-  leftZone: { flex: 1 },
-  rightZone: { flex: 1 },
 
   indicatorContainer: { position: 'absolute', top: 10, left: 10, right: 10, flexDirection: 'row', gap: 5 },
   indicator: { flex: 1, height: 4, borderRadius: 2 },
