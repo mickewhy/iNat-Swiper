@@ -247,10 +247,12 @@ export default function FiltersScreen({ initialFilters, onApply, onCancel }) {
                                         setIconicTaxon(taxon.value);
                                 }}
                             >
-
                                 <Image
                                     source={{ uri: taxon.link }}
-                                    style={{ width: 20, height: 20, marginRight: 10 }}
+                                    style={[
+                                        styles.taxonIcon,
+                                        iconicTaxon === taxon.value && styles.taxonIconSelected,
+                                    ]}
                                 />
                                 <Text style={[
                                     styles.filterText,
@@ -698,12 +700,15 @@ const styles = StyleSheet.create({
     checkmark: {
         color: '#74ac00',
         fontSize: 15,
-        fontWeight: 'bold'
+        lineHeight: 13,
+        transform: [{ translateY: -1 }],
     },
 
     scrollArea: { flex: 1 },
     filterOption: { flexDirection: 'row', alignItems: 'center', padding: 15, backgroundColor: 'white', borderRadius: 8, marginBottom: 10, borderWidth: 1, borderColor: '#ddd' },
-    filterOptionSelected: { backgroundColor: '#999', borderColor: '#999' },
+    filterOptionSelected: { backgroundColor: '#bbb' },
+    taxonIcon: { width: 20, height: 20, marginRight: 10, resizeMode: 'contain' },
+    taxonIconSelected: { tintColor: '#74ac00' },
     filterText: { fontSize: 14, color: '#333', fontWeight: '500' },
     filterTextSelected: { color: 'white', fontWeight: 'bold' },
 
