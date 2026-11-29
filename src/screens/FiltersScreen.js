@@ -655,7 +655,7 @@ const styles = StyleSheet.create({
         // borderRadius: 20,
         // borderWidth: 1,
         // borderColor: '#ddd',
-        backgroundColor: '#f8f8f8',
+        // backgroundColor: '#f8f8f8',
         alignItems: 'center',
         justifyContent: 'center',
     },
