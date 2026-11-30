@@ -888,9 +888,16 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
         }
     };
 
-    const handleSwipeTop = (index) => {
+    const handleSwipeTop = async (index) => {
         const obs = observations[index];
-        console.log(`Wants to view details for observation: ${obs.id}`);
+        if (!obs) return;
+
+        const observationUrl = `https://www.inaturalist.org/observations/${obs.id}`;
+        try {
+            await Linking.openURL(observationUrl);
+        } catch (error) {
+            console.error('Failed to open observation on iNaturalist:', error);
+        }
     }
 
     ObservationDeck.useDeckEventListener('swipe', ({ index, direction }) => {
