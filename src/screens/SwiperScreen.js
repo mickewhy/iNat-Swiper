@@ -1,16 +1,23 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { createSwipeDeck, SwipeDeckMotion } from '@react-native-motion-kit/swipe-deck';
 import axios from 'axios';
 import { useFonts } from 'expo-font';
 import * as Linking from 'expo-linking';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Image, Keyboard, Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import Swiper from 'react-native-deck-swiper';
 import ObservationCard from '../components/ObservationCard';
 import ObservationMap from '../components/ObservationMap';
 import TaxonSearch from '../components/TaxonSearch';
 
 const PAGE_SIZE = 30;
 const PREFETCH_THRESHOLD = 8;
+const ObservationDeck = createSwipeDeck({
+    motion: SwipeDeckMotion.tinder({
+        nextScale: 0.94,
+        nextTranslateY: 60,
+        dismiss: { threshold: 50 },
+    }),
+});
 const inatIconsFont = require('../../assets/fonts/inaturalisticons.ttf');
 const fontAwesomeFont = require('../../assets/fonts/fontawesome-webfont.ttf');
 const INAT_API_URL = 'https://api.inaturalist.org/v1';
@@ -205,12 +212,8 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
     const pageRef = useRef(0);
     const fetchingMoreRef = useRef(false);
     const hasMoreRef = useRef(true);
-    const resumeAfterFetchRef = useRef(false);
-    const swiperRef = useRef(null);
-    const pendingPhotoTouchRef = useRef(null);
     const requestIdRef = useRef(0);
     const mountedRef = useRef(false);
-    const resumeTimerRef = useRef(null);
     const identificationRequestIdRef = useRef(0);
     const identificationCacheRef = useRef(new Map());
     const detailsRequestIdRef = useRef(0);
@@ -292,9 +295,6 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
         return () => {
             mountedRef.current = false;
             requestIdRef.current += 1;
-            if (resumeTimerRef.current) {
-                clearTimeout(resumeTimerRef.current);
-            }
         };
     }, []);
 
@@ -305,7 +305,6 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
                 setObservationsError(false);
                 setObservations([]);
                 setPhotoIndexes({});
-                pendingPhotoTouchRef.current = null;
             }
 
             const requestParams = { reviewed: false, per_page: PAGE_SIZE, page, ...filters };
@@ -324,22 +323,9 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
             pageRef.current = page;
 
             if (append) {
-                const firstNewCardIndex = observationsRef.current.length;
                 const updatedObservations = [...observationsRef.current, ...results];
                 observationsRef.current = updatedObservations;
                 setObservations(updatedObservations);
-
-                if (resumeAfterFetchRef.current) {
-                    resumeAfterFetchRef.current = false;
-                    if (results.length > 0) {
-                        resumeTimerRef.current = setTimeout(() => {
-                            if (mountedRef.current && requestId === requestIdRef.current) {
-                                swiperRef.current?.jumpToCardIndex(firstNewCardIndex);
-                            }
-                            resumeTimerRef.current = null;
-                        }, 0);
-                    }
-                }
             } else {
                 observationsRef.current = results;
                 setObservations(results);
@@ -374,7 +360,6 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
         pageRef.current = 0;
         fetchingMoreRef.current = false;
         hasMoreRef.current = true;
-        resumeAfterFetchRef.current = false;
         observationsRef.current = [];
         setupApp(requestId);
         return () => {
@@ -382,53 +367,18 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
         };
     }, [filters, setupApp]);
 
-    const loadMoreObservations = (resumeWhenReady = false) => {
+    const loadMoreObservations = () => {
         if (!token || !hasMoreRef.current) return;
-        if (fetchingMoreRef.current) {
-            if (resumeWhenReady) resumeAfterFetchRef.current = true;
-            return;
-        }
+        if (fetchingMoreRef.current) return;
 
         fetchingMoreRef.current = true;
-        resumeAfterFetchRef.current = resumeWhenReady;
         fetchObservations(token, pageRef.current + 1, true, requestIdRef.current);
     };
 
     const handleSwipe = (index) => {
-        pendingPhotoTouchRef.current = null;
         if (index >= observationsRef.current.length - PREFETCH_THRESHOLD) {
             loadMoreObservations();
         }
-    };
-
-    const handleCardTap = (index) => {
-        const observation = observations[index];
-        const touch = pendingPhotoTouchRef.current;
-        pendingPhotoTouchRef.current = null;
-        if (
-            !observation
-            || !touch
-            || touch.cardIndex !== index
-            || touch.width <= 0
-        ) {
-            return;
-        }
-
-        const photos = observation.photos || [];
-        if (photos.length < 2) return;
-
-        setPhotoIndexes((currentIndexes) => {
-            const currentIndex = currentIndexes[observation.id] || 0;
-            const nextIndex = touch.locationX < touch.width / 2
-                ? Math.max(0, currentIndex - 1)
-                : Math.min(photos.length - 1, currentIndex + 1);
-            if (nextIndex === currentIndex) return currentIndexes;
-            return { ...currentIndexes, [observation.id]: nextIndex };
-        });
-    };
-
-    const handleSwipedAll = () => {
-        loadMoreObservations(true);
     };
 
     const handleSwipeLeft = async (index) => {
@@ -943,6 +893,14 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
         console.log(`Wants to view details for observation: ${obs.id}`);
     }
 
+    ObservationDeck.useDeckEventListener('swipe', ({ index, direction }) => {
+        if (direction === 'left') handleSwipeLeft(index);
+        if (direction === 'right') handleSwipeRight(index);
+        if (direction === 'up') handleSwipeTop(index);
+        handleSwipe(index);
+    });
+    ObservationDeck.useDeckEventListener('endReached', loadMoreObservations);
+
     const submitIdentification = async () => {
         if (!selectedTaxon) {
             alert("Please select a taxon first!");
@@ -1028,44 +986,40 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
             </View>
 
             <View style={styles.swiperWrapper}>
-                <Swiper
-                    ref={swiperRef}
-                    cards={swiperCards}
-                    renderCard={(card, cardIndex) => {
-                        if (!card) return null;
-                        return (
+                <ObservationDeck.Root
+                    data={swiperCards}
+                    getKey={(card) => String(card.id)}
+                    allowedDirections={['left', 'right', 'up']}
+                    visibleCardCount={10}
+                    containerStyle={styles.deckContainer}
+                >
+                    <ObservationDeck.Card
+                        interactive
+                        style={styles.deckCard}
+                    >
+                        {({ item, index }) => (
                             <View style={styles.cardContainer}>
                                 <ObservationCard
-                                    observation={card}
+                                    observation={item}
                                     fontsLoaded={fontsLoaded}
-                                    photoIndex={card.photoIndex}
-                                    onPhotoTouchStart={(locationX, width) => {
-                                        pendingPhotoTouchRef.current = locationX == null
-                                            ? null
-                                            : { cardIndex, locationX, width };
+                                    photoIndex={item.photoIndex}
+                                    onPhotoTap={(locationX, width) => {
+                                        if (width <= 0) return;
+                                        setPhotoIndexes((currentIndexes) => {
+                                            const photos = item.photos || [];
+                                            const currentIndex = currentIndexes[item.id] || 0;
+                                            const nextIndex = locationX < width / 2
+                                                ? Math.max(0, currentIndex - 1)
+                                                : Math.min(photos.length - 1, currentIndex + 1);
+                                            if (nextIndex === currentIndex) return currentIndexes;
+                                            return { ...currentIndexes, [item.id]: nextIndex };
+                                        });
                                     }}
                                 />
                             </View>
-                        );
-                    }}
-                    onSwipedLeft={handleSwipeLeft}
-                    onSwipedRight={handleSwipeRight}
-                    onSwipedTop={handleSwipeTop}
-                    onSwiped={handleSwipe}
-                    onSwipedAll={handleSwipedAll}
-                    onTapCard={handleCardTap}
-                    onTapCardDeadZone={20}
-                    cardIndex={0}
-                    backgroundColor="transparent"
-                    cardHorizontalMargin={20}
-                    cardVerticalMargin={120}
-                    stackSize={10}
-                    stackScale={6}
-                    stackSeparation={28}
-                    disableBottomSwipe={true}
-                    // disableTopSwipe={true}
-                    horizontalThreshold={50}
-                />
+                        )}
+                    </ObservationDeck.Card>
+                </ObservationDeck.Root>
             </View>
             <View style={styles.swipeHintBar}>
                 <View style={styles.swipeHintItem}>
@@ -2007,7 +1961,7 @@ const styles = StyleSheet.create({
         zIndex: 10,
         elevation: 10,
     },
-    swiperWrapper: { flex: 1, position: 'relative', zIndex: 9 },
+    swiperWrapper: { flex: 1, position: 'relative', /*zIndex: 9*/ },
     swipeHintBar: {
         flexDirection: 'row',
         alignItems: 'center',
@@ -2066,4 +2020,10 @@ const styles = StyleSheet.create({
         fontWeight: '500',
         fontFamily: 'Georgia, serif',
     },
+    deckCard: {
+        left: 36,
+        right: 36,
+        top: 20,
+        bottom: 70,
+    }
 });

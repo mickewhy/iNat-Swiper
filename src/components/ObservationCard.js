@@ -14,9 +14,10 @@ export default function ObservationCard({
   observation,
   fontsLoaded,
   photoIndex = 0,
-  onPhotoTouchStart,
+  onPhotoTap,
 }) {
   const photoFrameWidthRef = useRef(0);
+  const photoTouchStartRef = useRef(null);
 
   // iNat usually returns 1 or more photos
   const photos = observation?.photos || [];
@@ -35,9 +36,27 @@ export default function ObservationCard({
           photoFrameWidthRef.current = nativeEvent.layout.width;
         }}
         onTouchStart={({ nativeEvent }) => {
-          if (hasPhotos) {
-            onPhotoTouchStart?.(nativeEvent.locationX, photoFrameWidthRef.current);
+          if (hasPhotos && photos.length > 1) {
+            photoTouchStartRef.current = {
+              locationX: nativeEvent.locationX,
+              pageX: nativeEvent.pageX,
+              pageY: nativeEvent.pageY,
+            };
           }
+        }}
+        onTouchEnd={({ nativeEvent }) => {
+          const touchStart = photoTouchStartRef.current;
+          photoTouchStartRef.current = null;
+          if (
+            touchStart
+            && Math.abs(nativeEvent.pageX - touchStart.pageX) <= 12
+            && Math.abs(nativeEvent.pageY - touchStart.pageY) <= 12
+          ) {
+            onPhotoTap?.(touchStart.locationX, photoFrameWidthRef.current);
+          }
+        }}
+        onTouchCancel={() => {
+          photoTouchStartRef.current = null;
         }}
       >
         {hasPhotos ? (
@@ -70,10 +89,7 @@ export default function ObservationCard({
       </View>
 
       {/* Observation details (bottom overlay) */}
-      <View
-        style={styles.details}
-        onTouchStart={() => onPhotoTouchStart?.()}
-      >
+      <View style={styles.details}>
         <Text style={styles.speciesText} numberOfLines={1} ellipsizeMode="tail">
           {titleCase(observation.taxon?.preferred_common_name) || titleCase(observation.taxon?.name) || titleCase(observation.species_guess) || "Unknown Species"}
         </Text>
