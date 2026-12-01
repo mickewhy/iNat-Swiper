@@ -2,9 +2,11 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createSwipeDeck, SwipeDeckMotion } from '@react-native-motion-kit/swipe-deck';
 import axios from 'axios';
 import { useFonts } from 'expo-font';
+import { LinearGradient } from 'expo-linear-gradient';
 import * as Linking from 'expo-linking';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Image, Keyboard, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import ObservationCard from '../components/ObservationCard';
 import ObservationMap from '../components/ObservationMap';
 import TaxonSearch from '../components/TaxonSearch';
@@ -21,6 +23,54 @@ const ObservationDeck = createSwipeDeck({
 const inatIconsFont = require('../../assets/fonts/inaturalisticons.ttf');
 const fontAwesomeFont = require('../../assets/fonts/fontawesome-webfont.ttf');
 const INAT_API_URL = 'https://api.inaturalist.org/v1';
+
+function SwipeFeedbackOverlay({ direction, progress, fontsLoaded }) {
+    const leftOpacity = useAnimatedStyle(() => ({
+        opacity: direction.value === -1 ? Math.min(0.25 + progress.value * 2, 0.85) : 0,
+    }));
+    const rightOpacity = useAnimatedStyle(() => ({
+        opacity: direction.value === 1 ? Math.min(0.25 + progress.value * 2, 0.85) : 0,
+    }));
+
+    return (
+        <View pointerEvents="none" style={styles.swipeFeedbackOverlay}>
+            <Animated.View style={[styles.swipeFeedbackSide, styles.swipeFeedbackLeft, leftOpacity]}>
+                <LinearGradient
+                    colors={['rgba(55, 55, 55, 0.5)', 'rgba(55, 55, 55, 0)']}
+                    start={{ x: 0, y: 0.5 }}
+                    end={{ x: 1, y: 0.5 }}
+                    style={[styles.swipeFeedbackGradient, styles.swipeFeedbackLeft]}
+                />
+                <View style={[styles.swipeFeedbackLabel, styles.swipeFeedbackLabelLeft]}>
+                    <Text style={[
+                        styles.swipeFeedbackIcon,
+                        fontsLoaded ? styles.swipeFeedbackFontAwesome : styles.swipeFeedbackIconFallback,
+                    ]}>
+                        {fontsLoaded ? '\uF06E' : '◉'}
+                    </Text>
+                    <Text style={styles.swipeFeedbackText}>Mark as reviewed</Text>
+                </View>
+            </Animated.View>
+            <Animated.View style={[styles.swipeFeedbackSide, styles.swipeFeedbackRight, rightOpacity]}>
+                <LinearGradient
+                    colors={['rgba(116, 172, 0, 0)', 'rgba(116, 172, 0, 0.5)']}
+                    start={{ x: 0, y: 0.5 }}
+                    end={{ x: 1, y: 0.5 }}
+                    style={[styles.swipeFeedbackGradient, styles.swipeFeedbackRight]}
+                />
+                <View style={[styles.swipeFeedbackLabel, styles.swipeFeedbackLabelRight]}>
+                    <Text style={[
+                        styles.swipeFeedbackIcon,
+                        fontsLoaded ? styles.swipeFeedbackInatIcon : styles.swipeFeedbackIconFallback,
+                    ]}>
+                        {fontsLoaded ? '\uE008' : 'ID'}
+                    </Text>
+                    <Text style={styles.swipeFeedbackText}>Suggest an identification</Text>
+                </View>
+            </Animated.View>
+        </View>
+    );
+}
 
 const getApiErrorMessage = (error) => {
     const responseData = error?.response?.data;
@@ -203,6 +253,7 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
         INatIcons: inatIconsFont,
         FontAwesome: fontAwesomeFont,
     });
+    const swipeInteraction = ObservationDeck.useDeckInteraction();
     const [observations, setObservations] = useState([]);
     const [photoIndexes, setPhotoIndexes] = useState({});
     const [observationsError, setObservationsError] = useState(false);
@@ -1070,6 +1121,11 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
                     <Text style={styles.swipeHintArrow}>→</Text>
                 </View>
             </View>
+            <SwipeFeedbackOverlay
+                direction={swipeInteraction.direction}
+                progress={swipeInteraction.progress}
+                fontsLoaded={fontsLoaded}
+            />
 
             {/* SUGGEST ID MODAL (Appears on Swipe Right) */}
             <Modal
@@ -2043,6 +2099,42 @@ const styles = StyleSheet.create({
         elevation: 10,
     },
     swiperWrapper: { flex: 1, position: 'relative', /*zIndex: 9*/ },
+    swipeFeedbackOverlay: {
+        position: 'absolute',
+        top: 0,
+        left: 0,
+        right: 0,
+        bottom: 48,
+        zIndex: 100,
+        elevation: 100,
+    },
+    swipeFeedbackSide: { position: 'absolute', top: 0, bottom: 0, width: '50%' },
+    swipeFeedbackLeft: { left: 0 },
+    swipeFeedbackRight: { right: 0 },
+    swipeFeedbackGradient: { position: 'absolute', top: 0, bottom: 0, width: '70%' },
+    swipeFeedbackLabel: {
+        position: 'absolute',
+        top: 0,
+        bottom: 0,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 5,
+    },
+    swipeFeedbackLabelLeft: { left: 16, right: 0, justifyContent: 'flex-start' },
+    swipeFeedbackLabelRight: { left: 0, right: 16, justifyContent: 'flex-end' },
+    swipeFeedbackIcon: { color: '#fff', fontSize: 13 },
+    swipeFeedbackFontAwesome: { fontFamily: 'FontAwesome' },
+    swipeFeedbackInatIcon: { fontFamily: 'INatIcons' },
+    swipeFeedbackIconFallback: { fontFamily: undefined, fontSize: 13, fontWeight: '700' },
+    swipeFeedbackText: {
+        flexShrink: 1,
+        color: '#fff',
+        fontSize: 12,
+        fontWeight: '700',
+        textShadowColor: 'rgba(0, 0, 0, 0.4)',
+        textShadowOffset: { width: 0, height: 1 },
+        textShadowRadius: 2,
+    },
     swipeHintBar: {
         flexDirection: 'row',
         alignItems: 'center',
