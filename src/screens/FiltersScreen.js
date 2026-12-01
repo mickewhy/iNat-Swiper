@@ -1,8 +1,11 @@
+import axios from 'axios';
 import { useFonts } from 'expo-font';
-import { useState } from 'react';
-import { Image, Modal, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Image, Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import TaxonSearch from '../components/TaxonSearch';
 
 const fontAwesomeFont = require('../../assets/fonts/fontawesome-webfont.ttf');
+const INAT_API_URL = 'https://api.inaturalist.org/v1';
 
 const ICONIC_TAXA = [
     { label: 'Birds', value: 'Aves' },
@@ -139,6 +142,103 @@ const ANNOTATION_VALUE_OPTIONS = [
 export default function FiltersScreen({ initialFilters, onApply, onCancel }) {
     const [fontsLoaded] = useFonts({ FontAwesome: fontAwesomeFont });
 
+    const [locationSearchText, setLocationSearchText] = useState('');
+    const [locationResults, setLocationResults] = useState([]);
+    const [locationLoading, setLocationLoading] = useState(false);
+    const [locationHasSearched, setLocationHasSearched] = useState(false);
+    const [selectedPlace, setSelectedPlace] = useState(null);
+    const [selectedPlaceId, setSelectedPlaceId] = useState(initialFilters.place_id || '');
+    const [selectedTaxon, setSelectedTaxon] = useState(null);
+    const [selectedTaxonId, setSelectedTaxonId] = useState(initialFilters.taxon_id || '');
+
+    // Show the selected taxon in the search box if the user comes back to edit filters
+    useEffect(() => {
+        const taxonId = initialFilters.taxon_id;
+        if (!taxonId) return undefined;
+
+        const controller = new AbortController();
+        const loadSelectedTaxon = async () => {
+            try {
+                const response = await axios.get(`${INAT_API_URL}/taxa/${taxonId}`, {
+                    signal: controller.signal,
+                });
+                if (!controller.signal.aborted) {
+                    const taxon = response.data?.results?.[0];
+                    if (taxon?.id) setSelectedTaxon(taxon);
+                }
+            } catch (error) {
+                if (!controller.signal.aborted) {
+                    console.error('Failed to load the selected taxon filter:', error);
+                }
+            }
+        };
+
+        loadSelectedTaxon();
+        return () => controller.abort();
+    }, [initialFilters.taxon_id]);
+
+    // Show the selected place in the search box if the user comes back to edit filters
+    useEffect(() => {
+        const placeId = initialFilters.place_id;
+        if (!placeId) return undefined;
+
+        const controller = new AbortController();
+        const loadSelectedPlace = async () => {
+            try {
+                const response = await axios.get(`${INAT_API_URL}/places/${placeId}`, {
+                    signal: controller.signal,
+                });
+                if (controller.signal.aborted) return;
+                const place = response.data?.results?.[0];
+                if (place?.id) {
+                    setSelectedPlace(place);
+                    setLocationSearchText(place.display_name || place.name || '');
+                    setLocationResults([]);
+                    setLocationLoading(false);
+                }
+            } catch (error) {
+                if (!controller.signal.aborted) {
+                    console.error('Failed to load the selected location filter:', error);
+                }
+            }
+        };
+
+        loadSelectedPlace();
+        return () => controller.abort();
+    }, [initialFilters.place_id]);
+
+    // Search for locations when the user types in the location search box
+    useEffect(() => {
+        const query = locationSearchText.trim();
+        if (query.length < 2 || selectedPlace) return undefined;
+
+        const controller = new AbortController();
+        const timeout = setTimeout(async () => {
+            setLocationLoading(true);
+            try {
+                const response = await axios.get(`${INAT_API_URL}/places/autocomplete`, {
+                    params: { q: query, order_by: 'area' },
+                    signal: controller.signal,
+                });
+                if (!controller.signal.aborted) {
+                    setLocationResults(response.data?.results || []);
+                    setLocationHasSearched(true);
+                }
+            } catch (error) {
+                if (!controller.signal.aborted) {
+                    console.error('Location search failed:', error);
+                }
+            } finally {
+                if (!controller.signal.aborted) setLocationLoading(false);
+            }
+        }, 350);
+
+        return () => {
+            clearTimeout(timeout);
+            controller.abort();
+        };
+    }, [locationSearchText, selectedPlace]);
+
     // Initialize with existing filters if the user comes back to edit them
     const [iconicTaxon, setIconicTaxon] = useState(initialFilters.iconic_taxa || '');
 
@@ -177,6 +277,8 @@ export default function FiltersScreen({ initialFilters, onApply, onCancel }) {
     const applyFilters = () => {
         const newFilters = {};
         if (iconicTaxon && iconicTaxon !== 'Unknown') newFilters.iconic_taxa = iconicTaxon;
+        if (selectedTaxonId) newFilters.taxon_id = selectedTaxonId;
+        if (selectedPlaceId) newFilters.place_id = selectedPlaceId;
 
         if (qualityGrades.length > 0) {
             newFilters.quality_grade = qualityGrades.join(',');
@@ -205,6 +307,102 @@ export default function FiltersScreen({ initialFilters, onApply, onCancel }) {
         <View style={styles.screen}>
             <ScrollView style={styles.scrollArea} contentContainerStyle={styles.scrollContent}>
                 <View style={styles.container}>
+                    <Text style={styles.sectionTitle}>Search</Text>
+                    <View style={styles.searchFieldsRow}>
+                        <View style={[styles.searchField, styles.taxonSearchField]}>
+                            <TaxonSearch
+                                key={selectedTaxonId || 'no-taxon'}
+                                initialTaxon={selectedTaxon}
+                                onSelectTaxon={(taxon) => {
+                                    setSelectedTaxon(taxon);
+                                    setSelectedTaxonId(taxon?.id || '');
+                                }}
+                                compact
+                            />
+                            {selectedTaxon ? (
+                                <TouchableOpacity
+                                    style={styles.clearSearchButton}
+                                    onPress={() => {
+                                        setSelectedTaxon(null);
+                                        setSelectedTaxonId('');
+                                    }}
+                                    accessibilityRole="button"
+                                    accessibilityLabel="Clear selected taxon"
+                                >
+                                    <Text style={styles.clearSearchText}>Clear taxon</Text>
+                                </TouchableOpacity>
+                            ) : null}
+                        </View>
+                        <View style={[styles.searchField, styles.locationSearchField]}>
+                            <TextInput
+                                style={styles.searchInput}
+                                placeholder="Location..."
+                                value={locationSearchText}
+                                onChangeText={(text) => {
+                                    setLocationSearchText(text);
+                                    setSelectedPlace(null);
+                                    setSelectedPlaceId('');
+                                    setLocationResults([]);
+                                    setLocationLoading(false);
+                                    setLocationHasSearched(false);
+                                }}
+                                accessibilityLabel="Search locations"
+                            />
+                            {locationLoading ? (
+                                <View style={styles.locationStatusPanel}>
+                                    <Text style={styles.searchStatus}>Searching locations...</Text>
+                                </View>
+                            ) : null}
+                            {!locationLoading && locationHasSearched && locationSearchText.trim().length >= 2
+                                && !selectedPlace && locationResults.length === 0 ? (
+                                <View style={styles.locationStatusPanel}>
+                                    <Text style={styles.searchStatus}>No matching locations found.</Text>
+                                </View>
+                            ) : null}
+                            {locationResults.length > 0 && !selectedPlace ? (
+                                <View style={styles.locationResults}>
+                                    {locationResults.slice(0, 5).map((place) => (
+                                        <TouchableOpacity
+                                            key={place.id}
+                                            style={styles.locationResult}
+                                            onPress={() => {
+                                                setSelectedPlace(place);
+                                                setSelectedPlaceId(place.id);
+                                                setLocationSearchText(place.display_name || place.name || '');
+                                                setLocationResults([]);
+                                                setLocationLoading(false);
+                                                setLocationHasSearched(false);
+                                            }}
+                                            accessibilityRole="button"
+                                            accessibilityLabel={`Select location ${place.display_name || place.name}`}
+                                        >
+                                            <Text style={styles.locationResultName}>
+                                                {place.display_name || place.name}
+                                            </Text>
+                                        </TouchableOpacity>
+                                    ))}
+                                </View>
+                            ) : null}
+                            {selectedPlace ? (
+                                <TouchableOpacity
+                                    style={styles.clearSearchButton}
+                                    onPress={() => {
+                                        setSelectedPlace(null);
+                                        setSelectedPlaceId('');
+                                        setLocationSearchText('');
+                                        setLocationResults([]);
+                                        setLocationLoading(false);
+                                        setLocationHasSearched(false);
+                                    }}
+                                    accessibilityRole="button"
+                                    accessibilityLabel="Clear selected location"
+                                >
+                                    <Text style={styles.clearSearchText}>Clear location</Text>
+                                </TouchableOpacity>
+                            ) : null}
+                        </View>
+                    </View>
+
                     {/* Quality Grade Section */}
                     <Text style={styles.sectionTitle}>Quality Grade</Text>
                     <View style={styles.rowContainer}>
@@ -664,6 +862,66 @@ const styles = StyleSheet.create({
     container: { flex: 1, backgroundColor: '#f5f5f5', padding: 20, paddingTop: 60 },
     sectionTitle: { fontSize: 18, fontWeight: '600', marginBottom: 10, marginTop: 10, color: '#333' },
     subSectionTitle: { fontSize: 12, fontWeight: '500', marginTop: 8, color: '#666' },
+    searchFieldsRow: {
+        position: 'relative',
+        zIndex: 10,
+        elevation: 10,
+        flexDirection: 'row',
+        alignItems: 'flex-start',
+        gap: 10,
+    },
+    searchField: { flex: 1, minWidth: 0, marginBottom: 12 },
+    taxonSearchField: { zIndex: 3, elevation: 3 },
+    locationSearchField: { position: 'relative', zIndex: 2, elevation: 2 },
+    searchInput: {
+        minHeight: 44,
+        borderWidth: 1,
+        borderColor: '#ccc',
+        paddingHorizontal: 12,
+        borderRadius: 8,
+        backgroundColor: '#fff',
+        color: '#333',
+    },
+    locationResults: {
+        position: 'absolute',
+        top: 48,
+        left: 0,
+        right: 0,
+        zIndex: 20,
+        elevation: 20,
+        maxHeight: 220,
+        borderWidth: 1,
+        borderColor: '#ddd',
+        borderRadius: 8,
+        backgroundColor: '#fff',
+        overflow: 'hidden',
+    },
+    locationStatusPanel: {
+        position: 'absolute',
+        top: 48,
+        left: 0,
+        right: 0,
+        zIndex: 20,
+        elevation: 20,
+        padding: 10,
+        borderWidth: 1,
+        borderColor: '#ddd',
+        borderRadius: 8,
+        backgroundColor: '#fff',
+    },
+    locationResult: {
+        minHeight: 44,
+        justifyContent: 'center',
+        paddingHorizontal: 12,
+        paddingVertical: 10,
+        borderBottomWidth: 1,
+        borderBottomColor: '#eee',
+    },
+    locationResultName: { color: '#333', fontSize: 14 },
+    searchStatus: { color: '#666', fontSize: 12 },
+    searchError: { color: '#a33', fontSize: 12, marginTop: 6 },
+    clearSearchButton: { alignSelf: 'flex-start', paddingVertical: 8 },
+    clearSearchText: { color: '#568300', fontSize: 13, fontWeight: '600' },
 
     // Side-by-side row styling
     rowContainer: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 15, gap: 8 },

@@ -1,8 +1,8 @@
 import axios from 'axios';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, FlatList, Image, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Image, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 
-export default function TaxonSearch({ onSelectTaxon, onFocus, compact = false }) {
+export default function TaxonSearch({ onSelectTaxon, onFocus, compact = false, initialTaxon = null }) {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -51,46 +51,48 @@ export default function TaxonSearch({ onSelectTaxon, onFocus, compact = false })
   return (
     <View style={[styles.container, compact && styles.compactContainer]}>
       <TextInput
-        style={styles.input}
-        placeholder="Species name..."
-        value={query}
+        style={[styles.input, (selected || initialTaxon?.id) && styles.inputSelected]}
+        placeholder="Species..."
+        placeholderTextColor="#888"
+        value={selected
+          ? query
+          : (initialTaxon?.preferred_common_name || initialTaxon?.name || query)}
         onFocus={onFocus}
         onChangeText={(text) => {
           setQuery(text);
           setResults([]);
           setLoading(false);
-          setSelected(null); // Reset selection if they keep typing
+          setSelected(null);
           onSelectTaxon(null);
         }}
       />
 
-      {loading && <ActivityIndicator size="small" color="#000" style={{ marginTop: 5 }} />}
+      {loading && <ActivityIndicator size="small" color="#000" style={styles.loadingIndicator} />}
 
-      {/* Dropdown list */}
       {!selected && results.length > 0 && (
         <View style={styles.resultsContainer}>
-          <FlatList
-            data={results}
-            keyExtractor={(item) => item.id.toString()}
-            keyboardShouldPersistTaps="handled"
-            renderItem={({ item }) => (
-              <TouchableOpacity style={styles.resultItem} onPress={() => handleSelect(item)}>
-                {item.default_photo ? (
-                  <Image source={{ uri: item.default_photo.square_url }} style={styles.thumbnail} />
-                ) : (
-                  <View style={styles.noThumbnail} />
-                )}
-                <View style={styles.textContainer}>
-                  <Text style={styles.commonName}>
-                    {item.preferred_common_name || "Unknown Common Name"}
-                  </Text>
-                  <Text style={styles.scientificName}>
-                    {item.name} ({item.rank})
-                  </Text>
-                </View>
-              </TouchableOpacity>
-            )}
-          />
+          {results.map((item) => (
+            <TouchableOpacity
+              key={item.id.toString()}
+              style={styles.resultItem}
+              onPress={() => handleSelect(item)}
+              accessibilityRole="button"
+            >
+              {item.default_photo ? (
+                <Image source={{ uri: item.default_photo.square_url }} style={styles.thumbnail} />
+              ) : (
+                <View style={styles.noThumbnail} />
+              )}
+              <View style={styles.textContainer}>
+                <Text style={styles.commonName}>
+                  {item.preferred_common_name || "Unknown Common Name"}
+                </Text>
+                <Text style={styles.scientificName}>
+                  {item.name} ({item.rank})
+                </Text>
+              </View>
+            </TouchableOpacity>
+          ))}
         </View>
       )}
     </View>
@@ -98,7 +100,7 @@ export default function TaxonSearch({ onSelectTaxon, onFocus, compact = false })
 }
 
 const styles = StyleSheet.create({
-  container: { zIndex: 10, width: '100%', marginBottom: 15 },
+  container: { position: 'relative', zIndex: 10, width: '100%', marginBottom: 15 },
   compactContainer: { marginBottom: 0 },
   input: {
     borderWidth: 1,
@@ -108,13 +110,21 @@ const styles = StyleSheet.create({
     backgroundColor: '#f9f9f9',
     color: '#888'
   },
+  inputSelected: { color: '#333' },
+  loadingIndicator: { position: 'absolute', top: 12, right: 12 },
   resultsContainer: {
+    position: 'absolute',
+    top: 48,
+    left: 0,
+    right: 0,
+    zIndex: 20,
+    elevation: 20,
     backgroundColor: 'white',
     borderWidth: 1,
     borderColor: '#eee',
     borderRadius: 8,
-    marginTop: 5,
-    maxHeight: 200, // Prevent list from taking over the whole screen
+    maxHeight: 220,
+    overflow: 'hidden',
   },
   resultItem: { flexDirection: 'row', padding: 10, borderBottomWidth: 1, borderBottomColor: '#eee', alignItems: 'center' },
   thumbnail: { width: 40, height: 40, borderRadius: 5, marginRight: 10 },
