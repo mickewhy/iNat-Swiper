@@ -1,7 +1,7 @@
 import axios from 'axios';
 import { useFonts } from 'expo-font';
 import { useEffect, useState } from 'react';
-import { Image, Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import TaxonSearch from '../components/TaxonSearch';
 
 const fontAwesomeFont = require('../../assets/fonts/fontawesome-webfont.ttf');
@@ -529,10 +529,31 @@ export default function FiltersScreen({ initialFilters, onApply, onCancel }) {
                         transparent={true}
                     >
                         <View style={styles.modalOverlay}>
+                            <Pressable
+                                style={styles.modalBackdrop}
+                                onPress={() => setActiveDropdown(null)}
+                                accessibilityRole="button"
+                                accessibilityLabel="Close options"
+                            />
                             <View style={styles.modalContent}>
-                                <Text style={styles.modalTitle}>
-                                    Select {activeDropdown === 'high' ? 'High' : 'Low'} Rank
-                                </Text>
+                                <View style={styles.modalHeader}>
+                                    <Text style={styles.modalTitle}>
+                                        Select {activeDropdown === 'high' ? 'High' : 'Low'} Rank
+                                    </Text>
+                                    <TouchableOpacity
+                                        style={styles.closeModalButton}
+                                        onPress={() => setActiveDropdown(null)}
+                                        accessibilityRole="button"
+                                        accessibilityLabel="Close options"
+                                    >
+                                        <Text style={[
+                                            styles.cancelTopButtonIcon,
+                                            !fontsLoaded && styles.cancelTopButtonFallback,
+                                        ]}>
+                                            {fontsLoaded ? '\uF00D' : '×'}
+                                        </Text>
+                                    </TouchableOpacity>
+                                </View>
 
                                 {/* Option to clear/reset */}
                                 <TouchableOpacity
@@ -564,12 +585,6 @@ export default function FiltersScreen({ initialFilters, onApply, onCancel }) {
                                     ))}
                                 </ScrollView>
 
-                                <TouchableOpacity
-                                    style={styles.closeModalButton}
-                                    onPress={() => setActiveDropdown(null)}
-                                >
-                                    <Text style={{ color: 'white', fontWeight: 'bold' }}>Cancel</Text>
-                                </TouchableOpacity>
                             </View>
                         </View>
                     </Modal>
@@ -606,10 +621,31 @@ export default function FiltersScreen({ initialFilters, onApply, onCancel }) {
                         transparent={true}
                     >
                         <View style={styles.modalOverlay}>
+                            <Pressable
+                                style={styles.modalBackdrop}
+                                onPress={() => setActiveDropdown(null)}
+                                accessibilityRole="button"
+                                accessibilityLabel="Close options"
+                            />
                             <View style={styles.modalContent}>
-                                <Text style={styles.modalTitle}>
-                                    {activeDropdown === 'sortBy' ? 'Sort By' : 'Sort Order'}
-                                </Text>
+                                <View style={styles.modalHeader}>
+                                    <Text style={styles.modalTitle}>
+                                        {activeDropdown === 'sortBy' ? 'Sort By' : 'Sort Order'}
+                                    </Text>
+                                    <TouchableOpacity
+                                        style={styles.closeModalButton}
+                                        onPress={() => setActiveDropdown(null)}
+                                        accessibilityRole="button"
+                                        accessibilityLabel="Close options"
+                                    >
+                                        <Text style={[
+                                            styles.cancelTopButtonIcon,
+                                            !fontsLoaded && styles.cancelTopButtonFallback,
+                                        ]}>
+                                            {fontsLoaded ? '\uF00D' : '×'}
+                                        </Text>
+                                    </TouchableOpacity>
+                                </View>
 
                                 {/* Option to clear/reset */}
                                 <TouchableOpacity
@@ -641,12 +677,6 @@ export default function FiltersScreen({ initialFilters, onApply, onCancel }) {
                                     ))}
                                 </ScrollView>
 
-                                <TouchableOpacity
-                                    style={styles.closeModalButton}
-                                    onPress={() => setActiveDropdown(null)}
-                                >
-                                    <Text style={{ color: 'white', fontWeight: 'bold' }}>Cancel</Text>
-                                </TouchableOpacity>
                             </View>
                         </View>
                     </Modal>
@@ -684,10 +714,31 @@ export default function FiltersScreen({ initialFilters, onApply, onCancel }) {
                         transparent={true}
                     >
                         <View style={styles.modalOverlay}>
+                            <Pressable
+                                style={styles.modalBackdrop}
+                                onPress={() => setActiveDropdown(null)}
+                                accessibilityRole="button"
+                                accessibilityLabel="Close options"
+                            />
                             <View style={styles.modalContent}>
-                                <Text style={styles.modalTitle}>
-                                    {activeDropdown === 'withAnnotation' ? 'With Annotation' : 'With Annotation Value'}
-                                </Text>
+                                <View style={styles.modalHeader}>
+                                    <Text style={styles.modalTitle}>
+                                        {activeDropdown === 'withAnnotation' ? 'With Annotation' : 'With Annotation Value'}
+                                    </Text>
+                                    <TouchableOpacity
+                                        style={styles.closeModalButton}
+                                        onPress={() => setActiveDropdown(null)}
+                                        accessibilityRole="button"
+                                        accessibilityLabel="Close options"
+                                    >
+                                        <Text style={[
+                                            styles.cancelTopButtonIcon,
+                                            !fontsLoaded && styles.cancelTopButtonFallback,
+                                        ]}>
+                                            {fontsLoaded ? '\uF00D' : '×'}
+                                        </Text>
+                                    </TouchableOpacity>
+                                </View>
 
                                 {/* Option to clear/reset */}
                                 <TouchableOpacity
@@ -720,12 +771,6 @@ export default function FiltersScreen({ initialFilters, onApply, onCancel }) {
                                     ))}
                                 </ScrollView>
 
-                                <TouchableOpacity
-                                    style={styles.closeModalButton}
-                                    onPress={() => setActiveDropdown(null)}
-                                >
-                                    <Text style={{ color: 'white', fontWeight: 'bold' }}>Cancel</Text>
-                                </TouchableOpacity>
                             </View>
                         </View>
                     </Modal>
@@ -759,10 +804,31 @@ export default function FiltersScreen({ initialFilters, onApply, onCancel }) {
                         transparent={true}
                     >
                         <View style={styles.modalOverlay}>
+                            <Pressable
+                                style={styles.modalBackdrop}
+                                onPress={() => setActiveDropdown(null)}
+                                accessibilityRole="button"
+                                accessibilityLabel="Close options"
+                            />
                             <View style={styles.modalContent}>
-                                <Text style={styles.modalTitle}>
-                                    {activeDropdown === 'withoutAnnotation' ? 'Without Annotation' : 'Without Annotation Value'}
-                                </Text>
+                                <View style={styles.modalHeader}>
+                                    <Text style={styles.modalTitle}>
+                                        {activeDropdown === 'withoutAnnotation' ? 'Without Annotation' : 'Without Annotation Value'}
+                                    </Text>
+                                    <TouchableOpacity
+                                        style={styles.closeModalButton}
+                                        onPress={() => setActiveDropdown(null)}
+                                        accessibilityRole="button"
+                                        accessibilityLabel="Close options"
+                                    >
+                                        <Text style={[
+                                            styles.cancelTopButtonIcon,
+                                            !fontsLoaded && styles.cancelTopButtonFallback,
+                                        ]}>
+                                            {fontsLoaded ? '\uF00D' : '×'}
+                                        </Text>
+                                    </TouchableOpacity>
+                                </View>
 
                                 {/* Option to clear/reset */}
                                 <TouchableOpacity
@@ -795,12 +861,6 @@ export default function FiltersScreen({ initialFilters, onApply, onCancel }) {
                                     ))}
                                 </ScrollView>
 
-                                <TouchableOpacity
-                                    style={styles.closeModalButton}
-                                    onPress={() => setActiveDropdown(null)}
-                                >
-                                    <Text style={{ color: 'white', fontWeight: 'bold' }}>Cancel</Text>
-                                </TouchableOpacity>
                             </View>
                         </View>
                     </Modal>
@@ -995,10 +1055,25 @@ const styles = StyleSheet.create({
     dropdownValue: { fontSize: 14, color: '#333', fontWeight: 'bold' },
 
     modalOverlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.5)' },
+    modalBackdrop: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
     modalContent: { backgroundColor: 'white', padding: 20, borderTopLeftRadius: 20, borderTopRightRadius: 20, maxHeight: '60%' },
-    modalTitle: { fontSize: 18, fontWeight: 'bold', marginBottom: 15, textAlign: 'center' },
+    modalHeader: {
+        position: 'relative',
+        minHeight: 40,
+        justifyContent: 'center',
+        marginBottom: 15,
+    },
+    modalTitle: { paddingHorizontal: 40, fontSize: 18, fontWeight: 'bold', textAlign: 'center' },
+    closeModalButton: {
+        position: 'absolute',
+        top: 0,
+        right: 0,
+        width: 40,
+        height: 40,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
     rankOption: { paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: '#eee' },
     rankText: { fontSize: 16, color: '#333' },
-    closeModalButton: { backgroundColor: '#666', padding: 12, borderRadius: 8, alignItems: 'center', marginTop: 15 },
     separator: { height: 1, backgroundColor: '#ddd', marginVertical: 15 },
 });
