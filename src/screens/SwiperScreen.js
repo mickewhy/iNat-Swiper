@@ -385,14 +385,13 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
 
     const handleSwipeLeft = async (index) => {
         const obs = observations[index];
-        console.log(`Skipped observation: ${obs.id}`);
         try {
             await axios.post(
                 `https://api.inaturalist.org/v1/observations/${obs.id}/review`,
                 {},
                 { headers: { Authorization: token } }
             );
-            console.log(`Successfully marked ${obs.id} as reviewed.`);
+            console.log(`Marked ${obs.id} as reviewed.`);
         } catch (error) {
             console.error("Failed to mark as reviewed:", error);
         }
