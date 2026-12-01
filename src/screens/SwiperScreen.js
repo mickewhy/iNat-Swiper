@@ -1063,12 +1063,12 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
             <View style={styles.swipeHintBar}>
                 <View style={styles.swipeHintItem}>
                     <Text style={styles.swipeHintArrow}>←</Text>
-                    <Text style={styles.swipeHintText}>Skip</Text>
+                    <Text style={styles.swipeHintText}>Swipe left to skip</Text>
                 </View>
                 <View style={styles.swipeHintDivider} />
                 <View style={styles.swipeHintItem}>
+                    <Text style={styles.swipeHintText}>Swipe right to identify</Text>
                     <Text style={styles.swipeHintArrow}>→</Text>
-                    <Text style={styles.swipeHintText}>Suggest an ID</Text>
                 </View>
             </View>
 
@@ -1264,7 +1264,7 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
                                     {fontsLoaded ? '\uF278' : 'Map'}
                                 </Text>
                             </TouchableOpacity>
-                            
+
                             {/* Info Button */}
                             <TouchableOpacity
                                 style={styles.mapButton}
@@ -2048,18 +2048,19 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-evenly',
-        marginHorizontal: 20,
-        paddingVertical: 5,
-        backgroundColor: '#fff',
-        borderTopLeftRadius: 12,
-        borderTopRightRadius: 12,
-        borderWidth: 1,
-        borderColor: '#e5e5e5',
+        paddingHorizontal: 12,
+        paddingTop: 10,
+        paddingBottom: 14,
     },
-    swipeHintItem: { flexDirection: 'row', alignItems: 'center', gap: 7 },
-    swipeHintArrow: { color: '#74ac00', fontSize: 19, fontWeight: 'bold' },
-    swipeHintText: { color: '#555', fontSize: 13, fontWeight: '600' },
-    swipeHintDivider: { width: 1, height: 22, backgroundColor: '#e5e5e5' },
+    swipeHintItem: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+    swipeHintArrow: {
+        color: '#74ac00',
+        fontSize: 18,
+        fontWeight: '600',
+        transform: [{ translateY: -3 }],
+    },
+    swipeHintText: { color: '#666', fontSize: 12, fontWeight: '500', flexShrink: 1, textAlign: 'center' },
+    swipeHintDivider: { width: 1, height: 18, marginHorizontal: 8, backgroundColor: '#ddd' },
     emptyContainer: {
         flex: 1,
         justifyContent: 'center',
