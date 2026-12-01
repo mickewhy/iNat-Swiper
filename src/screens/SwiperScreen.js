@@ -267,6 +267,7 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
     const mountedRef = useRef(false);
     const identificationRequestIdRef = useRef(0);
     const identificationCacheRef = useRef(new Map());
+    const identificationListRef = useRef(null);
     const detailsRequestIdRef = useRef(0);
     const projectSearchRequestIdRef = useRef(0);
 
@@ -279,6 +280,7 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
     const [observationComments, setObservationComments] = useState([]);
     const [identificationsLoading, setIdentificationsLoading] = useState(false);
     const [identificationsError, setIdentificationsError] = useState(false);
+    const [identificationSubmitting, setIdentificationSubmitting] = useState(false);
     const [favoritedObservationIds, setFavoritedObservationIds] = useState({});
     const [favoriteActionId, setFavoriteActionId] = useState(null);
     const [commentExpanded, setCommentExpanded] = useState(false);
@@ -484,6 +486,7 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
         const requestId = ++identificationRequestIdRef.current;
         setActiveObs(obs);
         setModalVisible(true);
+        setIdentificationSubmitting(false);
         setSelectedTaxon(null);
         setComment('');
         setCommentExpanded(false);
@@ -991,11 +994,15 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
     ObservationDeck.useDeckEventListener('endReached', loadMoreObservations);
 
     const submitIdentification = async () => {
-        if (!selectedTaxon) {
-            alert("Please select a taxon first!");
+        if (!selectedTaxon || !activeObs || identificationSubmitting) {
+            if (!selectedTaxon) {
+                alert("Please select a taxon first!");
+            }
             return;
         }
 
+        const requestId = identificationRequestIdRef.current;
+        setIdentificationSubmitting(true);
         try {
             await axios.post(
                 'https://api.inaturalist.org/v1/identifications',
@@ -1009,11 +1016,22 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
                 { headers: { Authorization: token } }
             );
 
+            if (!mountedRef.current || requestId !== identificationRequestIdRef.current) return;
             console.log(`Successfully identified ${activeObs.id} as ${selectedTaxon.name}`);
-            if (mountedRef.current) setModalVisible(false);
+            setSelectedTaxon(null);
+            setComment('');
+            setCommentExpanded(false);
+            Keyboard.dismiss();
+            setIdentificationsLoading(true);
+            setIdentificationsError(false);
+            await fetchIdentificationHistory(activeObs, requestId);
         } catch (error) {
             console.error("Failed to submit ID:", error);
             alert("Failed to submit ID. Check console.");
+        } finally {
+            if (mountedRef.current && requestId === identificationRequestIdRef.current) {
+                setIdentificationSubmitting(false);
+            }
         }
     };
 
@@ -1177,9 +1195,11 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
                                 <Text style={styles.historyMessageText}>No previous activity.</Text>
                             ) : (
                                 <ScrollView
+                                    ref={identificationListRef}
                                     style={styles.identificationList}
                                     nestedScrollEnabled
                                     keyboardShouldPersistTaps="handled"
+                                    onContentSizeChange={() => identificationListRef.current?.scrollToEnd({ animated: true })}
                                     onTouchMove={() => {
                                         setCommentExpanded(false);
                                         Keyboard.dismiss();
@@ -1336,12 +1356,17 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
                                 </Text>
                             </TouchableOpacity>
                             <TouchableOpacity
-                                style={[styles.submitButton, !selectedTaxon && styles.submitButtonDisabled]}
+                                style={[
+                                    styles.submitButton,
+                                    (!selectedTaxon || identificationSubmitting) && styles.submitButtonDisabled,
+                                ]}
                                 onPress={submitIdentification}
-                                disabled={!selectedTaxon}
+                                disabled={!selectedTaxon || identificationSubmitting}
                                 accessibilityRole="button"
                             >
-                                <Text style={styles.submitButtonText}>Submit ID</Text>
+                                <Text style={styles.submitButtonText}>
+                                    {identificationSubmitting ? 'Submitting...' : 'Submit ID'}
+                                </Text>
                             </TouchableOpacity>
 
                             {/* Favorite Button */}
