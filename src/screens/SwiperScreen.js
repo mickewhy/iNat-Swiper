@@ -228,6 +228,8 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
     const [observationComments, setObservationComments] = useState([]);
     const [identificationsLoading, setIdentificationsLoading] = useState(false);
     const [identificationsError, setIdentificationsError] = useState(false);
+    const [favoritedObservationIds, setFavoritedObservationIds] = useState({});
+    const [favoriteActionId, setFavoriteActionId] = useState(null);
     const [commentExpanded, setCommentExpanded] = useState(false);
     const [selectedTaxon, setSelectedTaxon] = useState(null);
     const [comment, setComment] = useState('');
@@ -393,6 +395,36 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
             console.log(`Successfully marked ${obs.id} as reviewed.`);
         } catch (error) {
             console.error("Failed to mark as reviewed:", error);
+        }
+    };
+
+    const toggleObservationFavorite = async () => {
+        if (!activeObs || !token || favoriteActionId) return;
+        const observationId = String(activeObs.id);
+        const isFavorited = !!favoritedObservationIds[observationId];
+
+        setFavoriteActionId(observationId);
+        try {
+            if (isFavorited) {
+                await axios.delete(
+                    `${INAT_API_URL}/observations/${observationId}/unfave`,
+                    { headers: { Authorization: token } }
+                );
+            } else {
+                await axios.post(
+                    `${INAT_API_URL}/observations/${observationId}/fave`,
+                    {},
+                    { headers: { Authorization: token } }
+                );
+            }
+            setFavoritedObservationIds((currentIds) => ({
+                ...currentIds,
+                [observationId]: !isFavorited,
+            }));
+        } catch (error) {
+            console.error('Failed to update observation favorite:', error);
+        } finally {
+            setFavoriteActionId(null);
         }
     };
 
@@ -1217,6 +1249,7 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
                         </View>
 
                         <View style={styles.modalButtons}>
+                            {/* Map Button */}
                             <TouchableOpacity
                                 style={styles.mapButton}
                                 onPress={() => {
@@ -1231,6 +1264,8 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
                                     {fontsLoaded ? '\uF278' : 'Map'}
                                 </Text>
                             </TouchableOpacity>
+                            
+                            {/* Info Button */}
                             <TouchableOpacity
                                 style={styles.mapButton}
                                 onPress={() => {
@@ -1252,6 +1287,43 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
                                 accessibilityRole="button"
                             >
                                 <Text style={styles.submitButtonText}>Submit ID</Text>
+                            </TouchableOpacity>
+
+                            {/* Favorite Button */}
+                            <TouchableOpacity
+                                style={[
+                                    styles.mapButton,
+                                    favoritedObservationIds[String(activeObs?.id)] && styles.favoriteButtonSelected,
+                                ]}
+                                onPress={toggleObservationFavorite}
+                                disabled={
+                                    !activeObs
+                                    || !token
+                                    || !!favoriteActionId
+                                }
+                                accessibilityRole="button"
+                                accessibilityLabel={
+                                    favoritedObservationIds[String(activeObs?.id)]
+                                        ? 'Remove observation from favorites'
+                                        : 'Favorite observation'
+                                }
+                            >
+                                {favoriteActionId === String(activeObs?.id) ? (
+                                    <ActivityIndicator size="small" color="#c48a00" />
+                                ) : (
+                                    <Text
+                                        style={[
+                                            styles.mapButtonIcon,
+                                            styles.favoriteButtonIcon,
+                                            favoritedObservationIds[String(activeObs?.id)] && styles.favoriteButtonIconSelected,
+                                            !fontsLoaded && styles.mapButtonFallback,
+                                        ]}
+                                    >
+                                        {fontsLoaded
+                                            ? (favoritedObservationIds[String(activeObs?.id)] ? '\uF005' : '\uF006')
+                                            : (favoritedObservationIds[String(activeObs?.id)] ? 'Saved' : 'Fav')}
+                                    </Text>
+                                )}
                             </TouchableOpacity>
                         </View>
                     </View>
@@ -1762,6 +1834,9 @@ const styles = StyleSheet.create({
     },
     mapButtonIcon: { color: '#555', fontFamily: 'FontAwesome', fontSize: 18 },
     mapButtonFallback: { fontFamily: undefined, fontSize: 11, fontWeight: '600' },
+    favoriteButtonSelected: { backgroundColor: '#fff7db', borderColor: '#e4b638' },
+    favoriteButtonIcon: { color: '#a77b00' },
+    favoriteButtonIconSelected: { color: '#d99b00' },
     detailsScreen: { flex: 1, backgroundColor: '#fff' },
     detailsHeader: {
         minHeight: 60,
