@@ -4,7 +4,7 @@ import axios from 'axios';
 import { useFonts } from 'expo-font';
 import * as Linking from 'expo-linking';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Image, Keyboard, Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Image, Keyboard, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import ObservationCard from '../components/ObservationCard';
 import ObservationMap from '../components/ObservationMap';
 import TaxonSearch from '../components/TaxonSearch';
@@ -14,7 +14,7 @@ const PREFETCH_THRESHOLD = 8;
 const ObservationDeck = createSwipeDeck({
     motion: SwipeDeckMotion.tinder({
         nextScale: 0.94,
-        nextTranslateY: 60,
+        nextTranslateY: Platform.OS === 'ios' ? 40 : 60,
         dismiss: { threshold: 50 },
     }),
 });

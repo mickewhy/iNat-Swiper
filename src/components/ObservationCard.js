@@ -29,82 +29,84 @@ export default function ObservationCard({
   };
 
   return (
-    <View style={styles.card}>
-      <View
-        style={styles.photoFrame}
-        onLayout={({ nativeEvent }) => {
-          photoFrameWidthRef.current = nativeEvent.layout.width;
-        }}
-        onTouchStart={({ nativeEvent }) => {
-          if (hasPhotos && photos.length > 1) {
-            photoTouchStartRef.current = {
-              locationX: nativeEvent.locationX,
-              pageX: nativeEvent.pageX,
-              pageY: nativeEvent.pageY,
-            };
-          }
-        }}
-        onTouchEnd={({ nativeEvent }) => {
-          const touchStart = photoTouchStartRef.current;
-          photoTouchStartRef.current = null;
-          if (
-            touchStart
-            && Math.abs(nativeEvent.pageX - touchStart.pageX) <= 12
-            && Math.abs(nativeEvent.pageY - touchStart.pageY) <= 12
-          ) {
-            onPhotoTap?.(touchStart.locationX, photoFrameWidthRef.current);
-          }
-        }}
-        onTouchCancel={() => {
-          photoTouchStartRef.current = null;
-        }}
-      >
-        {hasPhotos ? (
-          <Image
-            source={{ uri: getImageUrl(photos[photoIndex].url) }}
-            style={styles.image}
-            pointerEvents="none"
-            contentFit="cover"
-            cachePolicy="memory-disk"
-            transition={150}
-          />
-        ) : (
-          <View style={styles.noImage}>
-            <Text>No image available</Text>
-          </View>
-        )}
-
-        {/* Progress bar at the top for images */}
-        <View style={styles.indicatorContainer} pointerEvents="none">
-          {photos.map((_, index) => (
-            <View
-              key={index}
-              style={[
-                styles.indicator,
-                { backgroundColor: index === photoIndex ? '#74ac00' : 'rgba(255,255,255,0.75)' }
-              ]}
+    <View style={styles.cardContainer}>
+      <View style={styles.card}>
+        <View
+          style={styles.photoFrame}
+          onLayout={({ nativeEvent }) => {
+            photoFrameWidthRef.current = nativeEvent.layout.width;
+          }}
+          onTouchStart={({ nativeEvent }) => {
+            if (hasPhotos && photos.length > 1) {
+              photoTouchStartRef.current = {
+                locationX: nativeEvent.locationX,
+                pageX: nativeEvent.pageX,
+                pageY: nativeEvent.pageY,
+              };
+            }
+          }}
+          onTouchEnd={({ nativeEvent }) => {
+            const touchStart = photoTouchStartRef.current;
+            photoTouchStartRef.current = null;
+            if (
+              touchStart
+              && Math.abs(nativeEvent.pageX - touchStart.pageX) <= 12
+              && Math.abs(nativeEvent.pageY - touchStart.pageY) <= 12
+            ) {
+              onPhotoTap?.(touchStart.locationX, photoFrameWidthRef.current);
+            }
+          }}
+          onTouchCancel={() => {
+            photoTouchStartRef.current = null;
+          }}
+        >
+          {hasPhotos ? (
+            <Image
+              source={{ uri: getImageUrl(photos[photoIndex].url) }}
+              style={styles.image}
+              pointerEvents="none"
+              contentFit="cover"
+              cachePolicy="memory-disk"
+              transition={150}
             />
-          ))}
-        </View>
-      </View>
-
-      {/* Observation details (bottom overlay) */}
-      <View style={styles.details}>
-        <Text style={styles.speciesText} numberOfLines={1} ellipsizeMode="tail">
-          {titleCase(observation.taxon?.preferred_common_name) || titleCase(observation.taxon?.name) || titleCase(observation.species_guess) || "Unknown Species"}
-        </Text>
-        <Text style={styles.userText}>{observation.user?.login}</Text>
-
-        {/* Identification Count */}
-        <View style={styles.identificationCount}>
-          {fontsLoaded ? (
-            <Text style={styles.identificationIcon}>{'\uE008'}</Text>
           ) : (
-            <Text style={styles.identificationFallback}>ID</Text>
+            <View style={styles.noImage}>
+              <Text>No image available</Text>
+            </View>
           )}
-          <Text style={styles.identificationText}>
-            {observation.identificationCount ?? observation.identifications?.length ?? 0}
+
+          {/* Progress bar at the top for images */}
+          <View style={styles.indicatorContainer} pointerEvents="none">
+            {photos.map((_, index) => (
+              <View
+                key={index}
+                style={[
+                  styles.indicator,
+                  { backgroundColor: index === photoIndex ? '#74ac00' : 'rgba(255,255,255,0.75)' }
+                ]}
+              />
+            ))}
+          </View>
+        </View>
+
+        {/* Observation details (bottom overlay) */}
+        <View style={styles.details}>
+          <Text style={styles.speciesText} numberOfLines={1} ellipsizeMode="tail">
+            {titleCase(observation.taxon?.preferred_common_name) || titleCase(observation.taxon?.name) || titleCase(observation.species_guess) || "Unknown Species"}
           </Text>
+          <Text style={styles.userText}>{observation.user?.login}</Text>
+
+          {/* Identification Count */}
+          <View style={styles.identificationCount}>
+            {fontsLoaded ? (
+              <Text style={styles.identificationIcon}>{'\uE008'}</Text>
+            ) : (
+              <Text style={styles.identificationFallback}>ID</Text>
+            )}
+            <Text style={styles.identificationText}>
+              {observation.identificationCount ?? observation.identifications?.length ?? 0}
+            </Text>
+          </View>
         </View>
       </View>
     </View>
@@ -112,16 +114,21 @@ export default function ObservationCard({
 }
 
 const styles = StyleSheet.create({
-  card: {
+  cardContainer: {
     width: '100%',
     borderRadius: 12,
-    overflow: 'hidden',
     backgroundColor: '#fff',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.3,
     shadowRadius: 4,
     elevation: 5,
+  },
+  card: {
+    width: '100%',
+    borderRadius: 12,
+    overflow: 'hidden',
+    backgroundColor: '#fff',
   },
   photoFrame: {
     width: '100%',
