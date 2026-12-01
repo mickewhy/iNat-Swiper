@@ -2,11 +2,13 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createSwipeDeck, SwipeDeckMotion } from '@react-native-motion-kit/swipe-deck';
 import axios from 'axios';
 import { useFonts } from 'expo-font';
+import { Image as ExpoImage } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Linking from 'expo-linking';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Image, Keyboard, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Image, Keyboard, KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import ObservationCard from '../components/ObservationCard';
 import ObservationMap from '../components/ObservationMap';
 import TaxonSearch from '../components/TaxonSearch';
@@ -268,6 +270,9 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
     const identificationRequestIdRef = useRef(0);
     const identificationCacheRef = useRef(new Map());
     const identificationListRef = useRef(null);
+    const identificationListHeightRef = useRef(0);
+    const identificationListOffsetRef = useRef(0);
+    const keyboardScrollAnchorRef = useRef(null);
     const detailsRequestIdRef = useRef(0);
     const projectSearchRequestIdRef = useRef(0);
 
@@ -281,6 +286,7 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
     const [identificationsLoading, setIdentificationsLoading] = useState(false);
     const [identificationsError, setIdentificationsError] = useState(false);
     const [identificationSubmitting, setIdentificationSubmitting] = useState(false);
+    const [taxonResultsVisible, setTaxonResultsVisible] = useState(false);
     const [favoritedObservationIds, setFavoritedObservationIds] = useState({});
     const [favoriteActionId, setFavoriteActionId] = useState(null);
     const [commentExpanded, setCommentExpanded] = useState(false);
@@ -309,6 +315,11 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
     const [projectActionError, setProjectActionError] = useState('');
     const [userAddedProjectAssociations, setUserAddedProjectAssociations] = useState({});
     const [copyrightLinkError, setCopyrightLinkError] = useState('');
+    const activePhotos = activeObs?.photos || [];
+    const activePhotoIndex = Math.min(
+        photoIndexes[activeObs?.id] || 0,
+        Math.max(activePhotos.length - 1, 0)
+    );
     const activeObsCoordinates = getPublicObservationCoordinates(activeObs);
     const selectedAnnotationTerm = annotationTerms.find(
         (term) => Number(term.id) === Number(annotationAttributeId)
@@ -352,6 +363,34 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
             requestIdRef.current += 1;
         };
     }, []);
+
+    useEffect(() => {
+        if (!modalVisible || !commentExpanded) return undefined;
+
+        const subscription = Keyboard.addListener('keyboardDidShow', () => {
+            if (!keyboardScrollAnchorRef.current) return;
+            keyboardScrollAnchorRef.current.keyboardShown = true;
+            requestAnimationFrame(() => requestAnimationFrame(() => {
+                const anchor = keyboardScrollAnchorRef.current;
+                if (!anchor?.keyboardShown) return;
+                const heightChange = anchor.height - identificationListHeightRef.current;
+                const offset = Math.max(anchor.offset + heightChange, 0);
+                identificationListRef.current?.scrollTo({ y: offset, animated: false });
+                identificationListOffsetRef.current = offset;
+                keyboardScrollAnchorRef.current = null;
+            }));
+        });
+
+        return () => subscription.remove();
+    }, [modalVisible, commentExpanded]);
+
+    const handleComposerFocus = () => {
+        keyboardScrollAnchorRef.current = {
+            height: identificationListHeightRef.current,
+            offset: identificationListOffsetRef.current,
+        };
+        setCommentExpanded(true);
+    };
 
     const fetchObservations = useCallback(async (apiToken, page, append, requestId) => {
         try {
@@ -1149,9 +1188,15 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
             <Modal
                 visible={modalVisible && !mapModalVisible && !detailsModalVisible}
                 animationType="slide"
-                transparent={true}
+                transparent={false}
+                statusBarTranslucent
+                onRequestClose={closeModal}
             >
-                <View style={styles.modalOverlay}>
+                <SafeAreaView style={styles.fullScreenModal}>
+                    <KeyboardAvoidingView
+                        style={styles.modalKeyboardAvoiding}
+                        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+                    >
                     <View style={styles.modalContent}>
                         <View style={styles.modalTitleRow}>
                             <Text style={styles.modalTitle}>Suggest an Identification</Text>
@@ -1167,7 +1212,77 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
                             </TouchableOpacity>
                         </View>
 
-                        <View style={styles.timelineContainer}>
+                        <ScrollView
+                            ref={identificationListRef}
+                            style={styles.identificationList}
+                            nestedScrollEnabled
+                            scrollEnabled={!taxonResultsVisible}
+                            keyboardShouldPersistTaps="handled"
+                            onLayout={({ nativeEvent }) => {
+                                identificationListHeightRef.current = nativeEvent.layout.height;
+                            }}
+                            onScroll={({ nativeEvent }) => {
+                                identificationListOffsetRef.current = nativeEvent.contentOffset.y;
+                            }}
+                            scrollEventThrottle={16}
+                            onScrollBeginDrag={() => {
+                                setCommentExpanded(false);
+                                Keyboard.dismiss();
+                            }}
+                        >
+                            {activePhotos.length > 0 && (
+                                <View style={styles.modalPhotoFrame}>
+                                    <ExpoImage
+                                        source={{
+                                            uri: activePhotos[activePhotoIndex]?.url?.replace('square', 'medium'),
+                                        }}
+                                        style={styles.modalPhoto}
+                                        contentFit="cover"
+                                        cachePolicy="memory-disk"
+                                        transition={150}
+                                    />
+                                    <View style={styles.modalPhotoIndicators} pointerEvents="none">
+                                        {activePhotos.map((_, index) => (
+                                            <View
+                                                key={index}
+                                                style={[
+                                                    styles.modalPhotoIndicator,
+                                                    {
+                                                        backgroundColor: index === activePhotoIndex
+                                                            ? '#74ac00'
+                                                            : 'rgba(255,255,255,0.75)',
+                                                    },
+                                                ]}
+                                            />
+                                        ))}
+                                    </View>
+                                    <TouchableOpacity
+                                        style={styles.modalPhotoTapLeft}
+                                        onPress={() => setPhotoIndexes((current) => ({
+                                            ...current,
+                                            [activeObs.id]: Math.max(activePhotoIndex - 1, 0),
+                                        }))}
+                                        disabled={activePhotoIndex === 0}
+                                        accessibilityRole="button"
+                                        accessibilityLabel="Previous observation photo"
+                                    />
+                                    <TouchableOpacity
+                                        style={styles.modalPhotoTapRight}
+                                        onPress={() => setPhotoIndexes((current) => ({
+                                            ...current,
+                                            [activeObs.id]: Math.min(activePhotoIndex + 1, activePhotos.length - 1),
+                                        }))}
+                                        disabled={activePhotoIndex === activePhotos.length - 1}
+                                        accessibilityRole="button"
+                                        accessibilityLabel="Next observation photo"
+                                    />
+                                </View>
+                            )}
+
+                            {activePhotos.length > 0 && (
+                                <View style={styles.photoActivitySeparator} />
+                            )}
+
                             {identificationsLoading ? (
                                 <ActivityIndicator size="small" color="#74ac00" style={styles.historyLoading} />
                             ) : identificationsError ? (
@@ -1194,21 +1309,7 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
                             ) : identifications.length + observationComments.length === 0 ? (
                                 <Text style={styles.historyMessageText}>No previous activity.</Text>
                             ) : (
-                                <ScrollView
-                                    ref={identificationListRef}
-                                    style={styles.identificationList}
-                                    nestedScrollEnabled
-                                    keyboardShouldPersistTaps="handled"
-                                    onContentSizeChange={() => identificationListRef.current?.scrollToEnd({ animated: true })}
-                                    onTouchMove={() => {
-                                        setCommentExpanded(false);
-                                        Keyboard.dismiss();
-                                    }}
-                                    onScrollBeginDrag={() => {
-                                        setCommentExpanded(false);
-                                        Keyboard.dismiss();
-                                    }}
-                                >
+                                <>
                                     {getActivityTimeline(identifications, observationComments).map((activity, index) => {
                                         const isIdentification = activity.activityType === 'identification';
                                         const taxon = activity.taxon || {};
@@ -1298,16 +1399,18 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
                                             </View>
                                         );
                                     })}
-                                </ScrollView>
+                                </>
                             )}
-                        </View>
+                        </ScrollView>
 
                         <View style={styles.composer}>
                             <View style={commentExpanded && styles.expandedSpeciesSearch}>
                                 <TaxonSearch
                                     onSelectTaxon={(taxon) => setSelectedTaxon(taxon)}
-                                    onFocus={() => setCommentExpanded(true)}
+                                    onFocus={handleComposerFocus}
                                     compact
+                                    resultsPlacement="above"
+                                    onResultsVisibilityChange={setTaxonResultsVisible}
                                 />
                             </View>
                             {commentExpanded && (
@@ -1318,7 +1421,7 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
                                     value={comment}
                                     onChangeText={setComment}
                                     multiline={true}
-                                    onFocus={() => setCommentExpanded(true)}
+                                    onFocus={handleComposerFocus}
                                 />
                             )}
                         </View>
@@ -1407,7 +1510,8 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
                             </TouchableOpacity>
                         </View>
                     </View>
-                </View>
+                    </KeyboardAvoidingView>
+                </SafeAreaView>
             </Modal>
             <Modal
                 visible={detailsModalVisible}
@@ -1819,16 +1923,14 @@ const styles = StyleSheet.create({
     loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#f5f5f5' },
     loadingText: { color: '#333', fontSize: 16, marginTop: 12 },
     cardContainer: { flex: 1, justifyContent: 'center', backgroundColor: 'transparent' },
-    modalOverlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.45)' },
+    fullScreenModal: { flex: 1, backgroundColor: '#fff' },
+    modalKeyboardAvoiding: { flex: 1 },
     modalContent: {
-        height: '90%',
+        flex: 1,
         flexDirection: 'column',
         backgroundColor: '#fff',
         padding: 20,
-        paddingBottom: 28,
-        borderTopLeftRadius: 20,
-        borderTopRightRadius: 20,
-        maxHeight: '90%',
+        paddingBottom: 12,
     },
     modalTitleRow: {
         flexDirection: 'row',
@@ -1837,12 +1939,38 @@ const styles = StyleSheet.create({
         marginBottom: 15,
     },
     modalTitle: { flex: 1, fontSize: 18, fontWeight: 'bold', color: '#333' },
-    timelineContainer: { flex: 1, minHeight: 0 },
     historyLoading: { marginVertical: 18 },
     historyMessage: { marginBottom: 16 },
     historyMessageText: { color: '#666', fontSize: 14, marginBottom: 10 },
     retryText: { color: '#568300', fontSize: 14, fontWeight: 'bold' },
     identificationList: { flex: 1, minHeight: 0, marginBottom: 16 },
+    modalPhotoFrame: {
+        width: '90%',
+        alignSelf: 'center',
+        aspectRatio: 1,
+        position: 'relative',
+        marginBottom: 8,
+        backgroundColor: '#e8e8e8',
+        borderRadius: 12,
+        overflow: 'hidden',
+    },
+    modalPhoto: { width: '100%', height: '100%', borderRadius: 12 },
+    modalPhotoIndicators: {
+        position: 'absolute',
+        top: 10,
+        left: 10,
+        right: 10,
+        flexDirection: 'row',
+        gap: 5,
+    },
+    modalPhotoIndicator: { flex: 1, height: 4, borderRadius: 2 },
+    modalPhotoTapLeft: { position: 'absolute', top: 0, bottom: 0, left: 0, width: '50%' },
+    modalPhotoTapRight: { position: 'absolute', top: 0, bottom: 0, right: 0, width: '50%' },
+    photoActivitySeparator: {
+        height: 3,
+        backgroundColor: '#eee',
+        marginBottom: 4,
+    },
     identificationRow: {
         flexDirection: 'row',
         alignItems: 'flex-start',
@@ -1871,6 +1999,7 @@ const styles = StyleSheet.create({
     identificationDate: { color: '#888', fontSize: 12, marginTop: 2 },
     identificationStatus: { alignItems: 'center', width: 66 },
     composer: {
+        zIndex: 20,
         paddingTop: 10,
         marginBottom: 10,
         borderTopWidth: 1,
