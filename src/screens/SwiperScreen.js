@@ -1429,21 +1429,21 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
                         <View style={styles.modalButtons}>
                             {/* Website Button */}
                             <TouchableOpacity
-                                style={styles.mapButton}
+                                style={styles.modalButton}
                                 onPress={() => {
                                     handleSwipeTop(swiperCards.findIndex((card) => card.id === activeObs?.id));
                                 }}
                                 accessibilityRole="button"
                                 accessibilityLabel="Open observation on iNaturalist"
                             >
-                                <Text style={[styles.mapButtonIcon, !fontsLoaded && styles.mapButtonFallback]}>
+                                <Text style={[styles.modalButtonIcon, !fontsLoaded && styles.modalButtonFallback]}>
                                     {fontsLoaded ? '\uF0AC' : 'Web'}
                                 </Text>
                             </TouchableOpacity>
 
                             {/* Map Button */}
                             <TouchableOpacity
-                                style={styles.mapButton}
+                                style={styles.modalButton}
                                 onPress={() => {
                                     setCommentExpanded(false);
                                     Keyboard.dismiss();
@@ -1452,14 +1452,14 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
                                 accessibilityRole="button"
                                 accessibilityLabel="Show observation map"
                             >
-                                <Text style={[styles.mapButtonIcon, !fontsLoaded && styles.mapButtonFallback]}>
+                                <Text style={[styles.modalButtonIcon, !fontsLoaded && styles.modalButtonFallback]}>
                                     {fontsLoaded ? '\uF278' : 'Map'}
                                 </Text>
                             </TouchableOpacity>
 
                             {/* Info Button */}
                             <TouchableOpacity
-                                style={styles.mapButton}
+                                style={styles.modalButton}
                                 onPress={() => {
                                     setCommentExpanded(false);
                                     Keyboard.dismiss();
@@ -1468,7 +1468,7 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
                                 accessibilityRole="button"
                                 accessibilityLabel="Show observation annotations, projects, and copyright"
                             >
-                                <Text style={[styles.mapButtonIcon, !fontsLoaded && styles.mapButtonFallback]}>
+                                <Text style={[styles.modalButtonIcon, !fontsLoaded && styles.modalButtonFallback]}>
                                     {fontsLoaded ? '\uF129' : 'Info'}
                                 </Text>
                             </TouchableOpacity>
@@ -1489,7 +1489,7 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
                             {/* Favorite Button */}
                             <TouchableOpacity
                                 style={[
-                                    styles.mapButton,
+                                    styles.modalButton,
                                     favoritedObservationIds[String(activeObs?.id)] && styles.favoriteButtonSelected,
                                 ]}
                                 onPress={toggleObservationFavorite}
@@ -1510,10 +1510,10 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
                                 ) : (
                                     <Text
                                         style={[
-                                            styles.mapButtonIcon,
+                                            styles.modalButtonIcon,
                                             styles.favoriteButtonIcon,
                                             favoritedObservationIds[String(activeObs?.id)] && styles.favoriteButtonIconSelected,
-                                            !fontsLoaded && styles.mapButtonFallback,
+                                            !fontsLoaded && styles.modalButtonFallback,
                                         ]}
                                     >
                                         {fontsLoaded
@@ -2045,7 +2045,7 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         gap: 10,
     },
-    mapButton: {
+    modalButton: {
         width: 44,
         height: 44,
         borderRadius: 22,
@@ -2055,8 +2055,8 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center',
     },
-    mapButtonIcon: { color: '#555', fontFamily: 'FontAwesome', fontSize: 18 },
-    mapButtonFallback: { fontFamily: undefined, fontSize: 11, fontWeight: '600' },
+    modalButtonIcon: { color: '#555', fontFamily: 'FontAwesome', fontSize: 18 },
+    modalButtonFallback: { fontFamily: undefined, fontSize: 11, fontWeight: '600' },
     favoriteButtonSelected: { backgroundColor: '#fff7db', borderColor: '#e4b638' },
     favoriteButtonIcon: { color: '#a77b00' },
     favoriteButtonIconSelected: { color: '#d99b00' },
