@@ -1427,6 +1427,20 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
                         </View>
 
                         <View style={styles.modalButtons}>
+                            {/* Website Button */}
+                            <TouchableOpacity
+                                style={styles.mapButton}
+                                onPress={() => {
+                                    handleSwipeTop(swiperCards.findIndex((card) => card.id === activeObs?.id));
+                                }}
+                                accessibilityRole="button"
+                                accessibilityLabel="Open observation on iNaturalist"
+                            >
+                                <Text style={[styles.mapButtonIcon, !fontsLoaded && styles.mapButtonFallback]}>
+                                    {fontsLoaded ? '\uF0AC' : 'Web'}
+                                </Text>
+                            </TouchableOpacity>
+
                             {/* Map Button */}
                             <TouchableOpacity
                                 style={styles.mapButton}
