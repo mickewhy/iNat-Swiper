@@ -1,155 +1,62 @@
 import axios from 'axios';
 import { useFonts } from 'expo-font';
 import { useEffect, useState } from 'react';
-import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Image, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import FilterSelectionModal from '../components/FilterSelectionModal';
 import TaxonSearch from '../components/TaxonSearch';
+import useLocationFilter from '../hooks/useLocationFilter';
+import useObservationFilters from '../hooks/useObservationFilters';
+import {
+    ANNOTATION_OPTIONS,
+    ANNOTATION_VALUE_OPTIONS,
+    ICONIC_TAXA,
+    QUALITY_GRADES,
+    RANKS,
+    SHOW_OPTIONS,
+    SORT_OPTIONS,
+    SORT_ORDER_OPTIONS,
+} from '../constants/filterOptions';
 
 const fontAwesomeFont = require('../../assets/fonts/fontawesome-webfont.ttf');
 const INAT_API_URL = 'https://api.inaturalist.org/v1';
 
-const ICONIC_TAXA = [
-    { label: 'Birds', value: 'Aves' },
-    { label: 'Amphibians', value: 'Amphibia' },
-    { label: 'Reptiles', value: 'Reptilia' },
-    { label: 'Mammals', value: 'Mammalia' },
-    { label: 'Ray-Finned Fishes', value: 'Actinopterygii' },
-    { label: 'Mollusks', value: 'Mollusca' },
-    { label: 'Arachnids', value: 'Arachnida' },
-    { label: 'Insects', value: 'Insecta' },
-    { label: 'Plants', value: 'Plantae' },
-    { label: 'Fungi', value: 'Fungi' },
-    { label: 'Protozoans', value: 'Protozoa' },
-    { label: 'Any', value: 'Unknown' },
-];
-
-ICONIC_TAXA.forEach(taxon => {
-    taxon.link = `https://raw.githubusercontent.com/inaturalist/inaturalist/refs/heads/main/app/assets/images/iconic_taxa/${taxon.value.toLowerCase()}-cccccc-20px.png`;
-});
-
-const QUALITY_GRADES = [
-    { label: 'Casual', value: 'casual' },
-    { label: 'Needs ID', value: 'needs_id' },
-    { label: 'Research Grade', value: 'research' },
-];
-
-const SHOW_OPTIONS = [
-    { label: 'Captive', value: 'captive' },
-    { label: 'Threatened', value: 'threatened' },
-    { label: 'Introduced', value: 'introduced' },
-    { label: 'Popular', value: 'popular' },
-    { label: 'Has Sounds', value: 'sounds' },
-    { label: 'Has Photos', value: 'photos' },
-    { label: 'Disagreements', value: 'disagreements' },
-];
-
-const RANKS = [
-    { label: 'Kingdom', value: 'kingdom' },
-    { label: 'Phylum', value: 'phylum' },
-    { label: 'Subphylum', value: 'subphylum' },
-    { label: 'Superclass', value: 'superclass' },
-    { label: 'Class', value: 'class' },
-    { label: 'Subclass', value: 'subclass' },
-    { label: 'Infraclass', value: 'infraclass' },
-    { label: 'Subterclass', value: 'subterclass' },
-    { label: 'Superorder', value: 'superorder' },
-    { label: 'Order', value: 'order' },
-    { label: 'Suborder', value: 'suborder' },
-    { label: 'Infraorder', value: 'infraorder' },
-    { label: 'Parvorder', value: 'parvorder' },
-    { label: 'Zoosection', value: 'zoosection' },
-    { label: 'Zoosubsection', value: 'zoosubsection' },
-    { label: 'Superfamily', value: 'superfamily' },
-    { label: 'Epifamily', value: 'epifamily' },
-    { label: 'Family', value: 'family' },
-    { label: 'Subfamily', value: 'subfamily' },
-    { label: 'Supertribe', value: 'supertribe' },
-    { label: 'Tribe', value: 'tribe' },
-    { label: 'Subtribe', value: 'subtribe' },
-    { label: 'Genus', value: 'genus' },
-    { label: 'Genushybrid', value: 'genushybrid' },
-    { label: 'Subgenus', value: 'subgenus' },
-    { label: 'Section', value: 'section' },
-    { label: 'Subsection', value: 'subsection' },
-    { label: 'Complex', value: 'complex' },
-    { label: 'Species', value: 'species' },
-    { label: 'Hybrid', value: 'hybrid' },
-    { label: 'Subspecies', value: 'subspecies' },
-    { label: 'Variety', value: 'variety' },
-    { label: 'Form', value: 'form' },
-    { label: 'Infrahybrid', value: 'infrahybrid' },
-];
-
-const SORT_OPTIONS = [
-    { label: 'Date Observed', value: 'observed_on' },
-    { label: 'Date Updated', value: 'updated_at' },
-    { label: 'Faves', value: 'votes' },
-    { label: 'Random', value: 'random' },
-    { label: 'Geo Score', value: 'geo_score' },
-];
-
-const SORT_ORDER_OPTIONS = [
-    { label: 'Ascending', value: 'asc' },
-    { label: 'Descending', value: 'desc' },
-];
-
-const ANNOTATION_OPTIONS = [
-    { label: 'Alive or Dead', value: '17' },
-    { label: 'Established', value: '33' },
-    { label: 'Life Stage', value: '1' },
-    { label: 'Leaves', value: '36' },
-    { label: 'Evidence of Presence', value: '22' },
-    { label: 'Flowers and Fruits', value: '12' },
-    { label: 'Sex', value: '9' },
-];
-
-const ANNOTATION_VALUE_OPTIONS = [
-    { label: 'Alive', value: '18', parent: '17' },
-    { label: 'Dead', value: '19', parent: '17' },
-    { label: 'Cannot Be Determined', value: '20', parent: '17' },
-    { label: 'Not Established', value: '34', parent: '33' },
-    { label: 'Adult', value: '2', parent: '1' },
-    { label: 'Teneral', value: '3', parent: '1' },
-    { label: 'Pupa', value: '4', parent: '1' },
-    { label: 'Nymph', value: '5', parent: '1' },
-    { label: 'Larva', value: '6', parent: '1' },
-    { label: 'Egg', value: '7', parent: '1' },
-    { label: 'Juvenile', value: '8', parent: '1' },
-    { label: 'Subimago', value: '16', parent: '1' },
-    { label: 'Breaking Leaf Buds', value: '37', parent: '36' },
-    { label: 'Green Leaves', value: '38', parent: '36' },
-    { label: 'Colored Leaves', value: '39', parent: '36' },
-    { label: 'No Live Leaves', value: '40', parent: '36' },
-    { label: 'Feather', value: '23', parent: '22' },
-    { label: 'Organism', value: '24', parent: '22' },
-    { label: 'Scat', value: '25', parent: '22' },
-    { label: 'Gall', value: '29', parent: '22' },
-    { label: 'Track', value: '26', parent: '22' },
-    { label: 'Bone', value: '27', parent: '22' },
-    { label: 'Molt', value: '28', parent: '22' },
-    { label: 'Egg', value: '30', parent: '22' },
-    { label: 'Hair', value: '31', parent: '22' },
-    { label: 'Leafmine', value: '32', parent: '22' },
-    { label: 'Construction', value: '35', parent: '22' },
-    { label: 'Flowers', value: '13', parent: '12' },
-    { label: 'Fruits or Seeds', value: '14', parent: '12' },
-    { label: 'Flower Buds', value: '15', parent: '12' },
-    { label: 'No Flowers or Fruits', value: '21', parent: '12' },
-    { label: 'Female', value: '10', parent: '9' },
-    { label: 'Male', value: '11', parent: '9' },
-    { label: 'Cannot Be Determined', value: '20', parent: '9' },
-];
-
 export default function FiltersScreen({ initialFilters, onApply, onCancel }) {
     const [fontsLoaded] = useFonts({ FontAwesome: fontAwesomeFont });
 
-    const [locationSearchText, setLocationSearchText] = useState('');
-    const [locationResults, setLocationResults] = useState([]);
-    const [locationLoading, setLocationLoading] = useState(false);
-    const [locationHasSearched, setLocationHasSearched] = useState(false);
-    const [selectedPlace, setSelectedPlace] = useState(null);
-    const [selectedPlaceId, setSelectedPlaceId] = useState(initialFilters.place_id || '');
     const [selectedTaxon, setSelectedTaxon] = useState(null);
-    const [selectedTaxonId, setSelectedTaxonId] = useState(initialFilters.taxon_id || '');
+    const locationFilter = useLocationFilter(initialFilters.place_id);
+    const {
+        locationSearchText,
+        locationResults,
+        locationLoading,
+        locationHasSearched,
+        selectedPlace,
+        selectedPlaceId,
+        updateLocationSearchText,
+        selectPlace,
+        clearPlace,
+    } = locationFilter;
+    const filters = useObservationFilters({
+        initialFilters,
+        onApply,
+        selectedPlaceId,
+    });
+    const {
+        iconicTaxon, setIconicTaxon,
+        qualityGrades, toggleQualityGrade,
+        showOptions, setShowOptions,
+        selectedTaxonId, setSelectedTaxonId,
+        hrank, setHrank,
+        lrank, setLrank,
+        sortBy, setSortBy,
+        sortOrder, setSortOrder,
+        withAnnotation, setWithAnnotation,
+        withAnnotationValue, setWithAnnotationValue,
+        withoutAnnotation, setWithoutAnnotation,
+        withoutAnnotationValue, setWithoutAnnotationValue,
+        applyFilters,
+    } = filters;
+    const [activeDropdown, setActiveDropdown] = useState(null);
 
     // Show the selected taxon in the search box if the user comes back to edit filters
     useEffect(() => {
@@ -176,132 +83,6 @@ export default function FiltersScreen({ initialFilters, onApply, onCancel }) {
         loadSelectedTaxon();
         return () => controller.abort();
     }, [initialFilters.taxon_id]);
-
-    // Show the selected place in the search box if the user comes back to edit filters
-    useEffect(() => {
-        const placeId = initialFilters.place_id;
-        if (!placeId) return undefined;
-
-        const controller = new AbortController();
-        const loadSelectedPlace = async () => {
-            try {
-                const response = await axios.get(`${INAT_API_URL}/places/${placeId}`, {
-                    signal: controller.signal,
-                });
-                if (controller.signal.aborted) return;
-                const place = response.data?.results?.[0];
-                if (place?.id) {
-                    setSelectedPlace(place);
-                    setLocationSearchText(place.display_name || place.name || '');
-                    setLocationResults([]);
-                    setLocationLoading(false);
-                }
-            } catch (error) {
-                if (!controller.signal.aborted) {
-                    console.error('Failed to load the selected location filter:', error);
-                }
-            }
-        };
-
-        loadSelectedPlace();
-        return () => controller.abort();
-    }, [initialFilters.place_id]);
-
-    // Search for locations when the user types in the location search box
-    useEffect(() => {
-        const query = locationSearchText.trim();
-        if (query.length < 2 || selectedPlace) return undefined;
-
-        const controller = new AbortController();
-        const timeout = setTimeout(async () => {
-            setLocationLoading(true);
-            try {
-                const response = await axios.get(`${INAT_API_URL}/places/autocomplete`, {
-                    params: { q: query, order_by: 'area' },
-                    signal: controller.signal,
-                });
-                if (!controller.signal.aborted) {
-                    setLocationResults(response.data?.results || []);
-                    setLocationHasSearched(true);
-                }
-            } catch (error) {
-                if (!controller.signal.aborted) {
-                    console.error('Location search failed:', error);
-                }
-            } finally {
-                if (!controller.signal.aborted) setLocationLoading(false);
-            }
-        }, 350);
-
-        return () => {
-            clearTimeout(timeout);
-            controller.abort();
-        };
-    }, [locationSearchText, selectedPlace]);
-
-    // Initialize with existing filters if the user comes back to edit them
-    const [iconicTaxon, setIconicTaxon] = useState(initialFilters.iconic_taxa || '');
-
-    // Defaults to 'needs_id' so one is always selected initially
-    const [qualityGrades, setQualityGrades] = useState(
-        initialFilters.quality_grade ? initialFilters.quality_grade.split(',') : ['needs_id']
-    );
-
-    // Initialize with existing filters if the user comes back to edit them
-    const [showOptions, setShowOptions] = useState(
-        SHOW_OPTIONS.filter(option => initialFilters[option.value]).map(option => option.value)
-    );
-
-    const [hrank, setHrank] = useState(initialFilters.hrank || '');
-    const [lrank, setLrank] = useState(initialFilters.lrank || '');
-    const [activeDropdown, setActiveDropdown] = useState(null); // 'high' | 'low' | null
-
-    const [sortBy, setSortBy] = useState(initialFilters.order_by || '');
-    const [sortOrder, setSortOrder] = useState(initialFilters.order || 'desc'); // 'asc' or 'desc'
-
-    const [withAnnotation, setWithAnnotation] = useState(initialFilters.term_id || '');
-    const [withAnnotationValue, setWithAnnotationValue] = useState(initialFilters.term_value_id || '');
-    const [withoutAnnotation, setWithoutAnnotation] = useState(initialFilters.without_term_id || '');
-    const [withoutAnnotationValue, setWithoutAnnotationValue] = useState(initialFilters.without_term_value_id || '');
-
-    const toggleQualityGrade = (value) => {
-        if (qualityGrades.includes(value)) {
-            // Block unchecking if it's the last one left
-            if (qualityGrades.length === 1) return;
-            setQualityGrades(qualityGrades.filter(g => g !== value));
-        } else {
-            setQualityGrades([...qualityGrades, value]);
-        }
-    };
-
-    const applyFilters = () => {
-        const newFilters = {};
-        if (iconicTaxon && iconicTaxon !== 'Unknown') newFilters.iconic_taxa = iconicTaxon;
-        if (selectedTaxonId) newFilters.taxon_id = selectedTaxonId;
-        if (selectedPlaceId) newFilters.place_id = selectedPlaceId;
-
-        if (qualityGrades.length > 0) {
-            newFilters.quality_grade = qualityGrades.join(',');
-        }
-
-        if (showOptions.length > 0) {
-            showOptions.forEach(option => {
-                newFilters[option] = true;
-                if (option === 'captive') newFilters.quality_grade = 'casual';
-            });
-        }
-
-        if (hrank) newFilters.hrank = hrank;
-        if (lrank) newFilters.lrank = lrank;
-        if (sortBy) newFilters.order_by = sortBy;
-        if (sortOrder && sortOrder !== 'desc') newFilters.order = sortOrder;
-        if (withAnnotation) newFilters.term_id = withAnnotation;
-        if (withAnnotationValue) newFilters.term_value_id = withAnnotationValue;
-        if (withoutAnnotation) newFilters.without_term_id = withoutAnnotation;
-        if (withoutAnnotationValue) newFilters.without_term_value_id = withoutAnnotationValue;
-
-        onApply(newFilters);
-    };
 
     return (
         <View style={styles.screen}>
@@ -338,14 +119,7 @@ export default function FiltersScreen({ initialFilters, onApply, onCancel }) {
                                 style={styles.searchInput}
                                 placeholder="Location..."
                                 value={locationSearchText}
-                                onChangeText={(text) => {
-                                    setLocationSearchText(text);
-                                    setSelectedPlace(null);
-                                    setSelectedPlaceId('');
-                                    setLocationResults([]);
-                                    setLocationLoading(false);
-                                    setLocationHasSearched(false);
-                                }}
+                                onChangeText={updateLocationSearchText}
                                 accessibilityLabel="Search locations"
                             />
                             {locationLoading ? (
@@ -365,14 +139,7 @@ export default function FiltersScreen({ initialFilters, onApply, onCancel }) {
                                         <TouchableOpacity
                                             key={place.id}
                                             style={styles.locationResult}
-                                            onPress={() => {
-                                                setSelectedPlace(place);
-                                                setSelectedPlaceId(place.id);
-                                                setLocationSearchText(place.display_name || place.name || '');
-                                                setLocationResults([]);
-                                                setLocationLoading(false);
-                                                setLocationHasSearched(false);
-                                            }}
+                                            onPress={() => selectPlace(place)}
                                             accessibilityRole="button"
                                             accessibilityLabel={`Select location ${place.display_name || place.name}`}
                                         >
@@ -386,14 +153,7 @@ export default function FiltersScreen({ initialFilters, onApply, onCancel }) {
                             {selectedPlace ? (
                                 <TouchableOpacity
                                     style={styles.clearSearchButton}
-                                    onPress={() => {
-                                        setSelectedPlace(null);
-                                        setSelectedPlaceId('');
-                                        setLocationSearchText('');
-                                        setLocationResults([]);
-                                        setLocationLoading(false);
-                                        setLocationHasSearched(false);
-                                    }}
+                                    onPress={clearPlace}
                                     accessibilityRole="button"
                                     accessibilityLabel="Clear selected location"
                                 >
@@ -522,72 +282,23 @@ export default function FiltersScreen({ initialFilters, onApply, onCancel }) {
                             </TouchableOpacity>
                         </View>
                     </View>
-                    {/* Rank Selection Modal */}
-                    <Modal
+                    <FilterSelectionModal
                         visible={activeDropdown === 'high' || activeDropdown === 'low'}
-                        animationType="slide"
-                        transparent={true}
-                    >
-                        <View style={styles.modalOverlay}>
-                            <Pressable
-                                style={styles.modalBackdrop}
-                                onPress={() => setActiveDropdown(null)}
-                                accessibilityRole="button"
-                                accessibilityLabel="Close options"
-                            />
-                            <View style={styles.modalContent}>
-                                <View style={styles.modalHeader}>
-                                    <Text style={styles.modalTitle}>
-                                        Select {activeDropdown === 'high' ? 'High' : 'Low'} Rank
-                                    </Text>
-                                    <TouchableOpacity
-                                        style={styles.closeModalButton}
-                                        onPress={() => setActiveDropdown(null)}
-                                        accessibilityRole="button"
-                                        accessibilityLabel="Close options"
-                                    >
-                                        <Text style={[
-                                            styles.cancelTopButtonIcon,
-                                            !fontsLoaded && styles.cancelTopButtonFallback,
-                                        ]}>
-                                            {fontsLoaded ? '\uF00D' : '×'}
-                                        </Text>
-                                    </TouchableOpacity>
-                                </View>
-
-                                {/* Option to clear/reset */}
-                                <TouchableOpacity
-                                    style={styles.rankOption}
-                                    onPress={() => {
-                                        if (activeDropdown === 'high') setHrank('');
-                                        if (activeDropdown === 'low') setLrank('');
-                                        setActiveDropdown(null);
-                                    }}
-                                >
-                                    <Text style={[styles.rankText, { color: '#888', fontStyle: 'italic' }]}>
-                                        None (Default)
-                                    </Text>
-                                </TouchableOpacity>
-
-                                <ScrollView style={{ maxHeight: 300 }}>
-                                    {RANKS.map((rank) => (
-                                        <TouchableOpacity
-                                            key={rank.value}
-                                            style={styles.rankOption}
-                                            onPress={() => {
-                                                if (activeDropdown === 'high') setHrank(rank.value);
-                                                if (activeDropdown === 'low') setLrank(rank.value);
-                                                setActiveDropdown(null);
-                                            }}
-                                        >
-                                            <Text style={styles.rankText}>{rank.label}</Text>
-                                        </TouchableOpacity>
-                                    ))}
-                                </ScrollView>
-
-                            </View>
-                        </View>
-                    </Modal>
+                        title={`Select ${activeDropdown === 'high' ? 'High' : 'Low'} Rank`}
+                        options={RANKS}
+                        fontsLoaded={fontsLoaded}
+                        onClose={() => setActiveDropdown(null)}
+                        onClear={() => {
+                            if (activeDropdown === 'high') setHrank('');
+                            if (activeDropdown === 'low') setLrank('');
+                            setActiveDropdown(null);
+                        }}
+                        onSelect={(rank) => {
+                            if (activeDropdown === 'high') setHrank(rank.value);
+                            if (activeDropdown === 'low') setLrank(rank.value);
+                            setActiveDropdown(null);
+                        }}
+                    />
 
                     <View style={styles.separator} />
 
@@ -614,72 +325,23 @@ export default function FiltersScreen({ initialFilters, onApply, onCancel }) {
                             </Text>
                         </TouchableOpacity>
                     </View>
-                    {/* Sort Selection Modal */}
-                    <Modal
+                    <FilterSelectionModal
                         visible={activeDropdown === 'sortBy' || activeDropdown === 'sortOrder'}
-                        animationType="slide"
-                        transparent={true}
-                    >
-                        <View style={styles.modalOverlay}>
-                            <Pressable
-                                style={styles.modalBackdrop}
-                                onPress={() => setActiveDropdown(null)}
-                                accessibilityRole="button"
-                                accessibilityLabel="Close options"
-                            />
-                            <View style={styles.modalContent}>
-                                <View style={styles.modalHeader}>
-                                    <Text style={styles.modalTitle}>
-                                        {activeDropdown === 'sortBy' ? 'Sort By' : 'Sort Order'}
-                                    </Text>
-                                    <TouchableOpacity
-                                        style={styles.closeModalButton}
-                                        onPress={() => setActiveDropdown(null)}
-                                        accessibilityRole="button"
-                                        accessibilityLabel="Close options"
-                                    >
-                                        <Text style={[
-                                            styles.cancelTopButtonIcon,
-                                            !fontsLoaded && styles.cancelTopButtonFallback,
-                                        ]}>
-                                            {fontsLoaded ? '\uF00D' : '×'}
-                                        </Text>
-                                    </TouchableOpacity>
-                                </View>
-
-                                {/* Option to clear/reset */}
-                                <TouchableOpacity
-                                    style={styles.rankOption}
-                                    onPress={() => {
-                                        if (activeDropdown === 'sortBy') setSortBy('');
-                                        if (activeDropdown === 'sortOrder') setSortOrder('');
-                                        setActiveDropdown(null);
-                                    }}
-                                >
-                                    <Text style={[styles.rankText, { color: '#888', fontStyle: 'italic' }]}>
-                                        None (Default)
-                                    </Text>
-                                </TouchableOpacity>
-
-                                <ScrollView style={{ maxHeight: 300 }}>
-                                    {(activeDropdown === 'sortOrder' ? SORT_ORDER_OPTIONS : SORT_OPTIONS).map((sort) => (
-                                        <TouchableOpacity
-                                            key={sort.value}
-                                            style={styles.rankOption}
-                                            onPress={() => {
-                                                if (activeDropdown === 'sortBy') setSortBy(sort.value);
-                                                if (activeDropdown === 'sortOrder') setSortOrder(sort.value);
-                                                setActiveDropdown(null);
-                                            }}
-                                        >
-                                            <Text style={styles.rankText}>{sort.label}</Text>
-                                        </TouchableOpacity>
-                                    ))}
-                                </ScrollView>
-
-                            </View>
-                        </View>
-                    </Modal>
+                        title={activeDropdown === 'sortBy' ? 'Sort By' : 'Sort Order'}
+                        options={activeDropdown === 'sortOrder' ? SORT_ORDER_OPTIONS : SORT_OPTIONS}
+                        fontsLoaded={fontsLoaded}
+                        onClose={() => setActiveDropdown(null)}
+                        onClear={() => {
+                            if (activeDropdown === 'sortBy') setSortBy('');
+                            if (activeDropdown === 'sortOrder') setSortOrder('');
+                            setActiveDropdown(null);
+                        }}
+                        onSelect={(option) => {
+                            if (activeDropdown === 'sortBy') setSortBy(option.value);
+                            if (activeDropdown === 'sortOrder') setSortOrder(option.value);
+                            setActiveDropdown(null);
+                        }}
+                    />
 
                     <View style={styles.separator} />
 
@@ -707,73 +369,25 @@ export default function FiltersScreen({ initialFilters, onApply, onCancel }) {
                             </Text>
                         </TouchableOpacity>
                     </View>
-                    {/* With Annotation Modal */}
-                    <Modal
+                    <FilterSelectionModal
                         visible={activeDropdown === 'withAnnotation' || activeDropdown === 'withAnnotationValue'}
-                        animationType="slide"
-                        transparent={true}
-                    >
-                        <View style={styles.modalOverlay}>
-                            <Pressable
-                                style={styles.modalBackdrop}
-                                onPress={() => setActiveDropdown(null)}
-                                accessibilityRole="button"
-                                accessibilityLabel="Close options"
-                            />
-                            <View style={styles.modalContent}>
-                                <View style={styles.modalHeader}>
-                                    <Text style={styles.modalTitle}>
-                                        {activeDropdown === 'withAnnotation' ? 'With Annotation' : 'With Annotation Value'}
-                                    </Text>
-                                    <TouchableOpacity
-                                        style={styles.closeModalButton}
-                                        onPress={() => setActiveDropdown(null)}
-                                        accessibilityRole="button"
-                                        accessibilityLabel="Close options"
-                                    >
-                                        <Text style={[
-                                            styles.cancelTopButtonIcon,
-                                            !fontsLoaded && styles.cancelTopButtonFallback,
-                                        ]}>
-                                            {fontsLoaded ? '\uF00D' : '×'}
-                                        </Text>
-                                    </TouchableOpacity>
-                                </View>
-
-                                {/* Option to clear/reset */}
-                                <TouchableOpacity
-                                    style={styles.rankOption}
-                                    onPress={() => {
-                                        if (activeDropdown === 'withAnnotation') setWithAnnotation('');
-                                        if (activeDropdown === 'withAnnotationValue') setWithAnnotationValue('');
-                                        setActiveDropdown(null);
-                                    }}
-                                >
-                                    <Text style={[styles.rankText, { color: '#888', fontStyle: 'italic' }]}>
-                                        None (Default)
-                                    </Text>
-                                </TouchableOpacity>
-
-                                <ScrollView style={{ maxHeight: 300 }}>
-                                    {/* only ones where the value option parent is the current annotation value */}
-                                    {(activeDropdown === 'withAnnotationValue' ? ANNOTATION_VALUE_OPTIONS.filter(option => option.parent === withAnnotation) : ANNOTATION_OPTIONS).map((sort) => (
-                                        <TouchableOpacity
-                                            key={sort.value}
-                                            style={styles.rankOption}
-                                            onPress={() => {
-                                                if (activeDropdown === 'withAnnotation') setWithAnnotation(sort.value);
-                                                if (activeDropdown === 'withAnnotationValue') setWithAnnotationValue(sort.value);
-                                                setActiveDropdown(null);
-                                            }}
-                                        >
-                                            <Text style={styles.rankText}>{sort.label}</Text>
-                                        </TouchableOpacity>
-                                    ))}
-                                </ScrollView>
-
-                            </View>
-                        </View>
-                    </Modal>
+                        title={activeDropdown === 'withAnnotation' ? 'With Annotation' : 'With Annotation Value'}
+                        options={activeDropdown === 'withAnnotationValue'
+                            ? ANNOTATION_VALUE_OPTIONS.filter((option) => option.parent === withAnnotation)
+                            : ANNOTATION_OPTIONS}
+                        fontsLoaded={fontsLoaded}
+                        onClose={() => setActiveDropdown(null)}
+                        onClear={() => {
+                            if (activeDropdown === 'withAnnotation') setWithAnnotation('');
+                            if (activeDropdown === 'withAnnotationValue') setWithAnnotationValue('');
+                            setActiveDropdown(null);
+                        }}
+                        onSelect={(option) => {
+                            if (activeDropdown === 'withAnnotation') setWithAnnotation(option.value);
+                            if (activeDropdown === 'withAnnotationValue') setWithAnnotationValue(option.value);
+                            setActiveDropdown(null);
+                        }}
+                    />
 
                     <Text style={styles.subSectionTitle}>Without Annotations</Text>
                     <View style={styles.rowContainer}>
@@ -797,73 +411,29 @@ export default function FiltersScreen({ initialFilters, onApply, onCancel }) {
                             </Text>
                         </TouchableOpacity>
                     </View>
-                    {/* Without Annotation Modal */}
-                    <Modal
+                    <FilterSelectionModal
                         visible={activeDropdown === 'withoutAnnotation' || activeDropdown === 'withoutAnnotationValue'}
-                        animationType="slide"
-                        transparent={true}
-                    >
-                        <View style={styles.modalOverlay}>
-                            <Pressable
-                                style={styles.modalBackdrop}
-                                onPress={() => setActiveDropdown(null)}
-                                accessibilityRole="button"
-                                accessibilityLabel="Close options"
-                            />
-                            <View style={styles.modalContent}>
-                                <View style={styles.modalHeader}>
-                                    <Text style={styles.modalTitle}>
-                                        {activeDropdown === 'withoutAnnotation' ? 'Without Annotation' : 'Without Annotation Value'}
-                                    </Text>
-                                    <TouchableOpacity
-                                        style={styles.closeModalButton}
-                                        onPress={() => setActiveDropdown(null)}
-                                        accessibilityRole="button"
-                                        accessibilityLabel="Close options"
-                                    >
-                                        <Text style={[
-                                            styles.cancelTopButtonIcon,
-                                            !fontsLoaded && styles.cancelTopButtonFallback,
-                                        ]}>
-                                            {fontsLoaded ? '\uF00D' : '×'}
-                                        </Text>
-                                    </TouchableOpacity>
-                                </View>
-
-                                {/* Option to clear/reset */}
-                                <TouchableOpacity
-                                    style={styles.rankOption}
-                                    onPress={() => {
-                                        if (activeDropdown === 'withoutAnnotation') setWithoutAnnotation('');
-                                        if (activeDropdown === 'withoutAnnotationValue') setWithoutAnnotationValue('');
-                                        setActiveDropdown(null);
-                                    }}
-                                >
-                                    <Text style={[styles.rankText, { color: '#888', fontStyle: 'italic' }]}>
-                                        None (Default)
-                                    </Text>
-                                </TouchableOpacity>
-
-                                <ScrollView style={{ maxHeight: 300 }}>
-                                    {/* only ones where the value option parent is the current annotation value */}
-                                    {(activeDropdown === 'withoutAnnotationValue' ? ANNOTATION_VALUE_OPTIONS.filter(option => option.parent === withoutAnnotation) : ANNOTATION_OPTIONS).map((sort) => (
-                                        <TouchableOpacity
-                                            key={sort.value}
-                                            style={styles.rankOption}
-                                            onPress={() => {
-                                                if (activeDropdown === 'withoutAnnotation') setWithoutAnnotation(sort.value);
-                                                if (activeDropdown === 'withoutAnnotationValue') setWithoutAnnotationValue(sort.value);
-                                                setActiveDropdown(null);
-                                            }}
-                                        >
-                                            <Text style={styles.rankText}>{sort.label}</Text>
-                                        </TouchableOpacity>
-                                    ))}
-                                </ScrollView>
-
-                            </View>
-                        </View>
-                    </Modal>
+                        title={activeDropdown === 'withoutAnnotation'
+                            ? 'Without Annotation'
+                            : 'Without Annotation Value'}
+                        options={activeDropdown === 'withoutAnnotationValue'
+                            ? ANNOTATION_VALUE_OPTIONS.filter((option) => option.parent === withoutAnnotation)
+                            : ANNOTATION_OPTIONS}
+                        fontsLoaded={fontsLoaded}
+                        onClose={() => setActiveDropdown(null)}
+                        onClear={() => {
+                            if (activeDropdown === 'withoutAnnotation') setWithoutAnnotation('');
+                            if (activeDropdown === 'withoutAnnotationValue') setWithoutAnnotationValue('');
+                            setActiveDropdown(null);
+                        }}
+                        onSelect={(option) => {
+                            if (activeDropdown === 'withoutAnnotation') setWithoutAnnotation(option.value);
+                            if (activeDropdown === 'withoutAnnotationValue') {
+                                setWithoutAnnotationValue(option.value);
+                            }
+                            setActiveDropdown(null);
+                        }}
+                    />
 
                 </View>
             </ScrollView>
@@ -1054,26 +624,5 @@ const styles = StyleSheet.create({
     rankDropdownTrigger: { flex: 0, width: '100%' },
     dropdownValue: { fontSize: 14, color: '#333', fontWeight: 'bold' },
 
-    modalOverlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.5)' },
-    modalBackdrop: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
-    modalContent: { backgroundColor: 'white', padding: 20, borderTopLeftRadius: 20, borderTopRightRadius: 20, maxHeight: '60%' },
-    modalHeader: {
-        position: 'relative',
-        minHeight: 40,
-        justifyContent: 'center',
-        marginBottom: 15,
-    },
-    modalTitle: { paddingHorizontal: 40, fontSize: 18, fontWeight: 'bold', textAlign: 'center' },
-    closeModalButton: {
-        position: 'absolute',
-        top: 0,
-        right: 0,
-        width: 40,
-        height: 40,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    rankOption: { paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: '#eee' },
-    rankText: { fontSize: 16, color: '#333' },
     separator: { height: 1, backgroundColor: '#ddd', marginVertical: 15 },
 });

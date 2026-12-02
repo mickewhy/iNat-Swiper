@@ -42,8 +42,7 @@ export default function TaxonSearch({
       resultsScrollOffset.current = offset;
       resultsTranslateY.setValue(-offset);
     },
-  }),
-  [maxResultsScrollOffset, resultsDragStart, resultsScrollOffset, resultsTranslateY]);
+  }), [maxResultsScrollOffset, resultsDragStart, resultsScrollOffset, resultsTranslateY]);
 
   const resetResultsScroll = () => {
     resultsScrollOffset.current = 0;
