@@ -30,7 +30,9 @@
         {
           "backgroundColor": "#208AEF"
         }
-      ]
+      ],
+      "expo-audio",
+      "expo-asset"
     ],
     "experiments": {
       "typedRoutes": true,

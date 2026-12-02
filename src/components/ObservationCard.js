@@ -1,6 +1,5 @@
-import { Image } from 'expo-image';
-import { useRef } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import ObservationMedia from './ObservationMedia';
 
 function titleCase(str) {
   return str ? str
@@ -13,80 +12,30 @@ function titleCase(str) {
 export default function ObservationCard({
   observation,
   fontsLoaded,
-  photoIndex = 0,
-  onPhotoTap,
+  mediaIndex = 0,
+  onMediaIndexChange,
+  activeSound,
+  audioPlayerStatus,
+  onSoundPress,
 }) {
-  const photoFrameWidthRef = useRef(0);
-  const photoTouchStartRef = useRef(null);
-
-  // iNat usually returns 1 or more photos
-  const photos = observation?.photos || [];
-  const hasPhotos = photos.length > 0;
-
-  const getImageUrl = (url) => {
-    if (!url) return null;
-    return url.replace('square', 'medium');
-  };
+  const media = observation?.media || [];
 
   return (
     <View style={styles.cardContainer}>
       <View style={styles.card}>
         <View
           style={styles.photoFrame}
-          onLayout={({ nativeEvent }) => {
-            photoFrameWidthRef.current = nativeEvent.layout.width;
-          }}
-          onTouchStart={({ nativeEvent }) => {
-            if (hasPhotos && photos.length > 1) {
-              photoTouchStartRef.current = {
-                locationX: nativeEvent.locationX,
-                pageX: nativeEvent.pageX,
-                pageY: nativeEvent.pageY,
-              };
-            }
-          }}
-          onTouchEnd={({ nativeEvent }) => {
-            const touchStart = photoTouchStartRef.current;
-            photoTouchStartRef.current = null;
-            if (
-              touchStart
-              && Math.abs(nativeEvent.pageX - touchStart.pageX) <= 12
-              && Math.abs(nativeEvent.pageY - touchStart.pageY) <= 12
-            ) {
-              onPhotoTap?.(touchStart.locationX, photoFrameWidthRef.current);
-            }
-          }}
-          onTouchCancel={() => {
-            photoTouchStartRef.current = null;
-          }}
         >
-          {hasPhotos ? (
-            <Image
-              source={{ uri: getImageUrl(photos[photoIndex].url) }}
-              style={styles.image}
-              pointerEvents="none"
-              contentFit="cover"
-              cachePolicy="memory-disk"
-              transition={150}
-            />
-          ) : (
-            <View style={styles.noImage}>
-              <Text>No image available</Text>
-            </View>
-          )}
-
-          {/* Progress bar at the top for images */}
-          <View style={styles.indicatorContainer} pointerEvents="none">
-            {photos.map((_, index) => (
-              <View
-                key={index}
-                style={[
-                  styles.indicator,
-                  { backgroundColor: index === photoIndex ? '#74ac00' : 'rgba(255,255,255,0.75)' }
-                ]}
-              />
-            ))}
-          </View>
+          <ObservationMedia
+            observationId={observation.id}
+            media={media}
+            mediaIndex={mediaIndex}
+            activeSound={activeSound}
+            audioPlayerStatus={audioPlayerStatus}
+            onMediaIndexChange={onMediaIndexChange}
+            onSoundPress={onSoundPress}
+            emptyLabel={media.length ? 'No media available' : 'No image available'}
+          />
         </View>
 
         {/* Observation details (bottom overlay) */}
@@ -136,18 +85,6 @@ const styles = StyleSheet.create({
     position: 'relative',
     backgroundColor: '#e8e8e8',
   },
-  image: {
-    width: '100%',
-    height: '100%',
-    resizeMode: 'cover'
-  },
-  noImage: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: '#f5f5f5'
-  },
-
   identificationCount: {
     position: 'absolute',
     bottom: 10,
@@ -172,9 +109,6 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: 'bold',
   },
-
-  indicatorContainer: { position: 'absolute', top: 10, left: 10, right: 10, flexDirection: 'row', gap: 5 },
-  indicator: { flex: 1, height: 4, borderRadius: 2 },
 
   details: {
     height: 80,

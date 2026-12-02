@@ -1,8 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createSwipeDeck, SwipeDeckMotion } from '@react-native-motion-kit/swipe-deck';
 import axios from 'axios';
+import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { useFonts } from 'expo-font';
-import { Image as ExpoImage } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Linking from 'expo-linking';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -10,6 +10,7 @@ import { ActivityIndicator, Image, Keyboard, KeyboardAvoidingView, Modal, Platfo
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import ObservationCard from '../components/ObservationCard';
+import ObservationMedia from '../components/ObservationMedia';
 import ObservationMap from '../components/ObservationMap';
 import TaxonSearch from '../components/TaxonSearch';
 
@@ -25,6 +26,17 @@ const ObservationDeck = createSwipeDeck({
 const inatIconsFont = require('../../assets/fonts/inaturalisticons.ttf');
 const fontAwesomeFont = require('../../assets/fonts/fontawesome-webfont.ttf');
 const INAT_API_URL = 'https://api.inaturalist.org/v1';
+
+function getObservationMedia(observation) {
+    return [
+        ...(observation?.photos || [])
+            .filter(({ url }) => url)
+            .map(({ id, url }) => ({ id, type: 'photo', url })),
+        ...(observation?.sounds || [])
+            .filter(({ file_url }) => file_url)
+            .map(({ id, file_url }) => ({ id, type: 'sound', file_url })),
+    ];
+}
 
 function SwipeFeedbackOverlay({ direction, progress, fontsLoaded }) {
     const leftOpacity = useAnimatedStyle(() => ({
@@ -255,9 +267,12 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
         INatIcons: inatIconsFont,
         FontAwesome: fontAwesomeFont,
     });
+    const audioPlayer = useAudioPlayer(null);
+    const audioPlayerStatus = useAudioPlayerStatus(audioPlayer);
     const swipeInteraction = ObservationDeck.useDeckInteraction();
     const [observations, setObservations] = useState([]);
-    const [photoIndexes, setPhotoIndexes] = useState({});
+    const [mediaIndices, setMediaIndices] = useState({});
+    const [activeSound, setActiveSound] = useState(null);
     const [observationsError, setObservationsError] = useState(false);
     const [token, setToken] = useState(null);
     const [loading, setLoading] = useState(true);
@@ -315,10 +330,10 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
     const [projectActionError, setProjectActionError] = useState('');
     const [userAddedProjectAssociations, setUserAddedProjectAssociations] = useState({});
     const [copyrightLinkError, setCopyrightLinkError] = useState('');
-    const activePhotos = activeObs?.photos || [];
-    const activePhotoIndex = Math.min(
-        photoIndexes[activeObs?.id] || 0,
-        Math.max(activePhotos.length - 1, 0)
+    const activeMedia = getObservationMedia(activeObs);
+    const activeMediaIndex = Math.min(
+        mediaIndices[activeObs?.id] || 0,
+        Math.max(activeMedia.length - 1, 0)
     );
     const activeObsCoordinates = getPublicObservationCoordinates(activeObs);
     const selectedAnnotationTerm = annotationTerms.find(
@@ -337,7 +352,7 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
     const swiperCards = useMemo(
         () => observations.map((observation) => ({
             id: observation.id,
-            photos: (observation.photos || []).map(({ url }) => ({ url })),
+            media: getObservationMedia(observation),
             taxon: observation.taxon && {
                 preferred_common_name: observation.taxon.preferred_common_name,
                 name: observation.taxon.name,
@@ -345,9 +360,9 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
             species_guess: observation.species_guess,
             user: observation.user && { login: observation.user.login },
             identificationCount: observation.identifications?.length || 0,
-            photoIndex: photoIndexes[observation.id] || 0,
+            mediaIndex: mediaIndices[observation.id] || 0,
         })),
-        [observations, photoIndexes]
+        [observations, mediaIndices]
     );
 
     useEffect(() => {
@@ -395,10 +410,12 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
     const fetchObservations = useCallback(async (apiToken, page, append, requestId) => {
         try {
             if (!append) {
+                audioPlayer.pause();
+                setActiveSound(null);
                 setLoading(true);
                 setObservationsError(false);
                 setObservations([]);
-                setPhotoIndexes({});
+                setMediaIndices({});
             }
 
             const requestParams = { reviewed: false, per_page: PAGE_SIZE, page, ...filters };
@@ -435,7 +452,7 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
                 if (append) fetchingMoreRef.current = false;
             }
         }
-    }, [filters]);
+    }, [audioPlayer, filters]);
 
     const setupApp = useCallback(async (requestId) => {
         const savedToken = await AsyncStorage.getItem('iNatToken');
@@ -1024,7 +1041,43 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
         }
     }
 
+    const handleSoundPress = (observationId, sound, soundIndex) => {
+        const key = `${observationId}:${sound.id ?? soundIndex}`;
+        if (activeSound?.key === key) {
+            if (audioPlayerStatus.playing) {
+                audioPlayer.pause();
+            } else {
+                if (
+                    audioPlayerStatus.duration > 0
+                    && audioPlayerStatus.currentTime >= audioPlayerStatus.duration
+                ) {
+                    audioPlayer.seekTo(0);
+                }
+                audioPlayer.play();
+            }
+            return;
+        }
+
+        audioPlayer.replace({ uri: sound.file_url });
+        setActiveSound({ key, observationId, mediaIndex: soundIndex });
+        audioPlayer.play();
+    };
+
+    const handleMediaIndexChange = (observationId, mediaIndex) => {
+        if (activeSound?.observationId === observationId) {
+            audioPlayer.pause();
+            setActiveSound(null);
+        }
+        setMediaIndices((current) => ({ ...current, [observationId]: mediaIndex }));
+    };
+
+    const stopSoundPlayback = () => {
+        audioPlayer.pause();
+        setActiveSound(null);
+    };
+
     ObservationDeck.useDeckEventListener('swipe', ({ index, direction }) => {
+        stopSoundPlayback();
         if (direction === 'left') handleSwipeLeft(index);
         if (direction === 'right') handleSwipeRight(index);
         if (direction === 'up') handleSwipeTop(index);
@@ -1078,6 +1131,7 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
         identificationRequestIdRef.current += 1;
         setCommentExpanded(false);
         Keyboard.dismiss();
+        stopSoundPlayback();
         setModalVisible(false);
     };
 
@@ -1148,19 +1202,13 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
                                 <ObservationCard
                                     observation={item}
                                     fontsLoaded={fontsLoaded}
-                                    photoIndex={item.photoIndex}
-                                    onPhotoTap={(locationX, width) => {
-                                        if (width <= 0) return;
-                                        setPhotoIndexes((currentIndexes) => {
-                                            const photos = item.photos || [];
-                                            const currentIndex = currentIndexes[item.id] || 0;
-                                            const nextIndex = locationX < width / 2
-                                                ? Math.max(0, currentIndex - 1)
-                                                : Math.min(photos.length - 1, currentIndex + 1);
-                                            if (nextIndex === currentIndex) return currentIndexes;
-                                            return { ...currentIndexes, [item.id]: nextIndex };
-                                        });
-                                    }}
+                                    mediaIndex={item.mediaIndex}
+                                    onMediaIndexChange={(mediaIndex) => (
+                                        handleMediaIndexChange(item.id, mediaIndex)
+                                    )}
+                                    activeSound={activeSound}
+                                    audioPlayerStatus={audioPlayerStatus}
+                                    onSoundPress={handleSoundPress}
                                 />
                             </View>
                         )}
@@ -1230,56 +1278,23 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
                                 Keyboard.dismiss();
                             }}
                         >
-                            {activePhotos.length > 0 && (
+                            {activeMedia.length > 0 && (
                                 <View style={styles.modalPhotoFrame}>
-                                    <ExpoImage
-                                        source={{
-                                            uri: activePhotos[activePhotoIndex]?.url?.replace('square', 'medium'),
-                                        }}
-                                        style={styles.modalPhoto}
-                                        contentFit="cover"
-                                        cachePolicy="memory-disk"
-                                        transition={150}
-                                    />
-                                    <View style={styles.modalPhotoIndicators} pointerEvents="none">
-                                        {activePhotos.map((_, index) => (
-                                            <View
-                                                key={index}
-                                                style={[
-                                                    styles.modalPhotoIndicator,
-                                                    {
-                                                        backgroundColor: index === activePhotoIndex
-                                                            ? '#74ac00'
-                                                            : 'rgba(255,255,255,0.75)',
-                                                    },
-                                                ]}
-                                            />
-                                        ))}
-                                    </View>
-                                    <TouchableOpacity
-                                        style={styles.modalPhotoTapLeft}
-                                        onPress={() => setPhotoIndexes((current) => ({
-                                            ...current,
-                                            [activeObs.id]: Math.max(activePhotoIndex - 1, 0),
-                                        }))}
-                                        disabled={activePhotoIndex === 0}
-                                        accessibilityRole="button"
-                                        accessibilityLabel="Previous observation photo"
-                                    />
-                                    <TouchableOpacity
-                                        style={styles.modalPhotoTapRight}
-                                        onPress={() => setPhotoIndexes((current) => ({
-                                            ...current,
-                                            [activeObs.id]: Math.min(activePhotoIndex + 1, activePhotos.length - 1),
-                                        }))}
-                                        disabled={activePhotoIndex === activePhotos.length - 1}
-                                        accessibilityRole="button"
-                                        accessibilityLabel="Next observation photo"
+                                    <ObservationMedia
+                                        observationId={activeObs.id}
+                                        media={activeMedia}
+                                        mediaIndex={activeMediaIndex}
+                                        activeSound={activeSound}
+                                        audioPlayerStatus={audioPlayerStatus}
+                                        onMediaIndexChange={(mediaIndex) => (
+                                            handleMediaIndexChange(activeObs.id, mediaIndex)
+                                        )}
+                                        onSoundPress={handleSoundPress}
                                     />
                                 </View>
                             )}
 
-                            {activePhotos.length > 0 && (
+                            {activeMedia.length > 0 && (
                                 <View style={styles.photoActivitySeparator} />
                             )}
 
@@ -1968,18 +1983,6 @@ const styles = StyleSheet.create({
         borderRadius: 12,
         overflow: 'hidden',
     },
-    modalPhoto: { width: '100%', height: '100%', borderRadius: 12 },
-    modalPhotoIndicators: {
-        position: 'absolute',
-        top: 10,
-        left: 10,
-        right: 10,
-        flexDirection: 'row',
-        gap: 5,
-    },
-    modalPhotoIndicator: { flex: 1, height: 4, borderRadius: 2 },
-    modalPhotoTapLeft: { position: 'absolute', top: 0, bottom: 0, left: 0, width: '50%' },
-    modalPhotoTapRight: { position: 'absolute', top: 0, bottom: 0, right: 0, width: '50%' },
     photoActivitySeparator: {
         height: 3,
         backgroundColor: '#eee',
