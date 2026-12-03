@@ -1,4 +1,3 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import axios from 'axios';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
@@ -6,12 +5,10 @@ const PAGE_SIZE = 30;
 const PREFETCH_THRESHOLD = 8;
 const INAT_API_URL = 'https://api.inaturalist.org/v1';
 
-export default function useObservationFeed({ filters, onRefreshStart }) {
+export default function useObservationFeed({ filters, onRefreshStart, token, currentUserId }) {
     const [observations, setObservations] = useState([]);
     const [observationsError, setObservationsError] = useState(false);
-    const [token, setToken] = useState(null);
     const [loading, setLoading] = useState(true);
-    const [tokenLoaded, setTokenLoaded] = useState(false);
     const observationsRef = useRef([]);
     const pageRef = useRef(0);
     const fetchingMoreRef = useRef(false);
@@ -27,21 +24,6 @@ export default function useObservationFeed({ filters, onRefreshStart }) {
         };
     }, []);
 
-    useEffect(() => {
-        let isCurrent = true;
-        const loadToken = async () => {
-            const savedToken = await AsyncStorage.getItem('iNatToken');
-            if (!isCurrent || !mountedRef.current) return;
-            setToken(savedToken);
-            setTokenLoaded(true);
-        };
-
-        loadToken();
-        return () => {
-            isCurrent = false;
-        };
-    }, []);
-
     const fetchObservations = useCallback(async (apiToken, page, append, requestId) => {
         try {
             if (!append) {
@@ -51,7 +33,13 @@ export default function useObservationFeed({ filters, onRefreshStart }) {
                 setObservations([]);
             }
 
-            const requestParams = { reviewed: false, per_page: PAGE_SIZE, page, ...filters };
+            const requestParams = {
+                ...filters,
+                reviewed: false,
+                viewer_id: currentUserId,
+                per_page: PAGE_SIZE,
+                page,
+            };
             const url = new URL(`${INAT_API_URL}/observations`);
             Object.keys(requestParams).forEach(key => url.searchParams.append(key, requestParams[key]));
             console.log("Fetching from URL:", url.toString());
@@ -85,10 +73,12 @@ export default function useObservationFeed({ filters, onRefreshStart }) {
                 if (append) fetchingMoreRef.current = false;
             }
         }
-    }, [filters, onRefreshStart]);
+    }, [currentUserId, filters, onRefreshStart]);
 
     useEffect(() => {
-        if (!tokenLoaded) return undefined;
+        if (!token || !currentUserId) {
+            return undefined;
+        }
 
         requestIdRef.current += 1;
         const requestId = requestIdRef.current;
@@ -97,16 +87,12 @@ export default function useObservationFeed({ filters, onRefreshStart }) {
         hasMoreRef.current = true;
         observationsRef.current = [];
 
-        if (token) {
-            fetchObservations(token, 1, false, requestId);
-        } else {
-            setLoading(false);
-        }
+        fetchObservations(token, 1, false, requestId);
 
         return () => {
             requestIdRef.current += 1;
         };
-    }, [filters, fetchObservations, token, tokenLoaded]);
+    }, [currentUserId, fetchObservations, filters, token]);
 
     const loadMoreObservations = useCallback(() => {
         if (!token || !hasMoreRef.current || fetchingMoreRef.current) return;

@@ -10,7 +10,7 @@ import {
 
 const INAT_API_URL = 'https://api.inaturalist.org/v1';
 
-export default function useObservationDetails({ token, mountedRef }) {
+export default function useObservationDetails({ token, currentUserId, mountedRef }) {
     const [detailsModalVisible, setDetailsModalVisible] = useState(false);
     const [detailsObservation, setDetailsObservation] = useState(null);
     const [detailsLoading, setDetailsLoading] = useState(false);
@@ -24,7 +24,6 @@ export default function useObservationDetails({ token, mountedRef }) {
     const [annotationError, setAnnotationError] = useState('');
     const [showAttributeOptions, setShowAttributeOptions] = useState(false);
     const [showValueOptions, setShowValueOptions] = useState(false);
-    const [currentUserId, setCurrentUserId] = useState(null);
     const [projects, setProjects] = useState([]);
     const [observationProjectsError, setObservationProjectsError] = useState('');
     const [userProjectResults, setUserProjectResults] = useState([]);
@@ -56,7 +55,6 @@ export default function useObservationDetails({ token, mountedRef }) {
         setProjectsError('');
         setObservationProjectsError('');
         setProjectActionError('');
-        setCurrentUserId(null);
         setProjects([]);
         setUserProjectResults([]);
         setProjectQuery('');
@@ -130,21 +128,6 @@ export default function useObservationDetails({ token, mountedRef }) {
             if (!mountedRef.current || requestId !== detailsRequestIdRef.current) return;
             console.error('Failed to load annotation options:', error);
             setAnnotationTermsError(getApiErrorMessage(error));
-        }
-
-        try {
-            const response = await axios.get(`${INAT_API_URL}/users/me`, {
-                headers: { Authorization: token },
-            });
-            if (!mountedRef.current || requestId !== detailsRequestIdRef.current) return;
-            const user = response.data?.user
-                || (Array.isArray(response.data?.results) ? response.data.results[0] : response.data);
-            if (!user?.id) throw new Error('Your iNaturalist account could not be identified.');
-            setCurrentUserId(user.id);
-        } catch (error) {
-            if (!mountedRef.current || requestId !== detailsRequestIdRef.current) return;
-            console.error('Failed to load the signed-in iNaturalist user:', error);
-            setProjectsError(`Could not load your projects: ${getApiErrorMessage(error)}`);
         }
     };
 
@@ -482,7 +465,6 @@ export default function useObservationDetails({ token, mountedRef }) {
         setShowAttributeOptions,
         showValueOptions,
         setShowValueOptions,
-        currentUserId,
         projects,
         observationProjectsError,
         userProjectResults,

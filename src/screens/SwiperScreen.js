@@ -2,7 +2,7 @@ import { createSwipeDeck, SwipeDeckMotion } from '@react-native-motion-kit/swipe
 import axios from 'axios';
 import { useFonts } from 'expo-font';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Image, Keyboard, Platform, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Keyboard, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import IdentificationModal from '../components/IdentificationModal';
 import ObservationCard from '../components/ObservationCard';
 import ObservationDetailsModal from '../components/ObservationDetailsModal';
@@ -11,6 +11,7 @@ import SwiperHeader from '../components/SwiperHeader';
 import SwipeFeedbackOverlay from '../components/SwipeFeedbackOverlay';
 import useIdentificationHistory from '../hooks/useIdentificationHistory';
 import useIdentificationKeyboard from '../hooks/useIdentificationKeyboard';
+import useSession from '../hooks/useSession';
 import useObservationActions from '../hooks/useObservationActions';
 import useObservationAudio from '../hooks/useObservationAudio';
 import useObservationDetails from '../hooks/useObservationDetails';
@@ -40,6 +41,13 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
     const swipeInteraction = ObservationDeck.useDeckInteraction();
     const { undo } = ObservationDeck.useDeckActions();
     const { canUndo } = ObservationDeck.useDeckState();
+    const {
+        token,
+        currentUserId,
+        loading: sessionLoading,
+        error: sessionError,
+        retry: retrySession,
+    } = useSession();
     const [mediaIndices, setMediaIndices] = useState({});
     const {
         activeSound,
@@ -75,13 +83,12 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
         setMediaIndices({});
     }, [stopSoundPlayback]);
     const {
-        token,
         observations,
         observationsError,
         loading,
         loadMoreObservations,
         handleSwipe,
-    } = useObservationFeed({ filters, onRefreshStart: handleFeedRefresh });
+    } = useObservationFeed({ filters, onRefreshStart: handleFeedRefresh, token, currentUserId });
     const {
         favoritedObservationIds,
         favoriteActionId,
@@ -89,7 +96,7 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
         openObservation,
         toggleFavorite,
     } = useObservationActions({ token });
-    const observationDetails = useObservationDetails({ token, mountedRef });
+    const observationDetails = useObservationDetails({ token, currentUserId, mountedRef });
     const {
         detailsModalVisible,
         detailsObservation,
@@ -108,7 +115,6 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
         setShowAttributeOptions,
         showValueOptions,
         setShowValueOptions,
-        currentUserId,
         projects,
         observationProjectsError,
         userProjectResults,
@@ -256,12 +262,24 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
         setModalVisible(false);
     };
 
-    if (loading) {
+    if (sessionError) {
+        return (
+            <View style={styles.loadingContainer}>
+                <Text style={styles.sessionErrorTitle}>Could not load your iNaturalist account</Text>
+                <Text style={styles.sessionErrorText}>{sessionError}</Text>
+                <TouchableOpacity style={styles.retryButton} onPress={retrySession}>
+                    <Text style={styles.retryButtonText}>Try again</Text>
+                </TouchableOpacity>
+            </View>
+        );
+    }
+
+    if (sessionLoading || loading) {
         return (
             <View style={styles.loadingContainer}>
                 <ActivityIndicator size="large" color="#74ac00" />
                 <Text style={styles.loadingText}>
-                    {loading ? 'Loading Observations...' : 'Loading...'}
+                    {sessionLoading ? 'Loading iNaturalist account...' : 'Loading Observations...'}
                 </Text>
             </View>
         );
@@ -489,6 +507,16 @@ const styles = StyleSheet.create({
     container: { flex: 1, backgroundColor: '#f5f5f5' },
     loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#f5f5f5' },
     loadingText: { color: '#333', fontSize: 16, marginTop: 12 },
+    sessionErrorTitle: { color: '#333', fontSize: 18, fontWeight: '600', textAlign: 'center' },
+    sessionErrorText: { color: '#666', fontSize: 14, marginTop: 10, textAlign: 'center' },
+    retryButton: {
+        backgroundColor: '#74ac00',
+        borderRadius: 20,
+        marginTop: 18,
+        paddingHorizontal: 20,
+        paddingVertical: 10,
+    },
+    retryButtonText: { color: '#fff', fontSize: 14, fontWeight: 'bold' },
     cardContainer: { flex: 1, justifyContent: 'center', backgroundColor: 'transparent' },
     historyLoading: { marginVertical: 18 },
     mapCloseButton: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
