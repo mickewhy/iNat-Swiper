@@ -6,7 +6,20 @@
 
 # iNat Swiper 🌿
 
-Browse iNaturalist observations and contribute identifications with a swipe.
+<table>
+  <tr>
+    <td align="center"><img src="assets/images/mdimgs/1.png" width="180" alt="iNat Swiper sign-in screen"/></td>
+    <td align="center"><img src="assets/images/mdimgs/2.png" width="180" alt="Observation filters screen"/></td>
+    <td align="center"><img src="assets/images/mdimgs/3.png" width="180" alt="Stack of observation cards"/></td>
+    <td align="center"><img src="assets/images/mdimgs/4.png" width="180" alt="Swipe card with identification feedback"/></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="assets/images/mdimgs/5.png" width="180" alt="Identification modal with taxon suggestions"/></td>
+    <td align="center"><img src="assets/images/mdimgs/6.png" width="180" alt="Observation details with annotations and projects"/></td>
+    <td align="center"><img src="assets/images/mdimgs/7.png" width="180" alt="Empty observation feed with a mole illustration"/></td>
+    <td align="center"><img src="assets/images/mdimgs/8.png" width="180" alt="Observation card playing audio"/></td>
+  </tr>
+</table>
 
 ## Features
 
