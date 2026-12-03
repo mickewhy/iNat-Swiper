@@ -2,18 +2,19 @@ import { createSwipeDeck, SwipeDeckMotion } from '@react-native-motion-kit/swipe
 import axios from 'axios';
 import { useFonts } from 'expo-font';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Image, Keyboard, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import useIdentificationHistory from '../hooks/useIdentificationHistory';
-import useIdentificationKeyboard from '../hooks/useIdentificationKeyboard';
-import useObservationAudio from '../hooks/useObservationAudio';
-import useObservationActions from '../hooks/useObservationActions';
-import useObservationDetails from '../hooks/useObservationDetails';
-import useObservationFeed from '../hooks/useObservationFeed';
+import { ActivityIndicator, Image, Keyboard, Platform, StyleSheet, Text, View } from 'react-native';
+import IdentificationModal from '../components/IdentificationModal';
 import ObservationCard from '../components/ObservationCard';
 import ObservationDetailsModal from '../components/ObservationDetailsModal';
-import IdentificationModal from '../components/IdentificationModal';
 import ObservationMapModal from '../components/ObservationMapModal';
+import SwiperHeader from '../components/SwiperHeader';
 import SwipeFeedbackOverlay from '../components/SwipeFeedbackOverlay';
+import useIdentificationHistory from '../hooks/useIdentificationHistory';
+import useIdentificationKeyboard from '../hooks/useIdentificationKeyboard';
+import useObservationActions from '../hooks/useObservationActions';
+import useObservationAudio from '../hooks/useObservationAudio';
+import useObservationDetails from '../hooks/useObservationDetails';
+import useObservationFeed from '../hooks/useObservationFeed';
 import {
     getApplicableAnnotationValues,
     getObservationMedia,
@@ -37,6 +38,8 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
         FontAwesome: fontAwesomeFont,
     });
     const swipeInteraction = ObservationDeck.useDeckInteraction();
+    const { undo } = ObservationDeck.useDeckActions();
+    const { canUndo } = ObservationDeck.useDeckState();
     const [mediaIndices, setMediaIndices] = useState({});
     const {
         activeSound,
@@ -253,8 +256,6 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
         setModalVisible(false);
     };
 
-
-
     if (loading) {
         return (
             <View style={styles.loadingContainer}>
@@ -269,11 +270,12 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
     if (observations.length === 0) {
         return (
             <View style={styles.container}>
-                <View pointerEvents="box-none" style={styles.headerContainer}>
-                    <TouchableOpacity style={styles.filterButton} onPress={onOpenFilters}>
-                        <Text style={styles.filterButtonText}>Filters</Text>
-                    </TouchableOpacity>
-                </View>
+                <SwiperHeader
+                    canUndo={canUndo}
+                    fontsLoaded={fontsLoaded}
+                    onOpenFilters={onOpenFilters}
+                    onUndo={undo}
+                />
 
                 {/* EMPTY STATE CONTENT */}
                 <View style={styles.emptyContainer}>
@@ -298,12 +300,12 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
 
     return (
         <View style={styles.container}>
-            {/* FILTER BUTTON */}
-            <View pointerEvents="box-none" style={styles.headerContainer}>
-                <TouchableOpacity style={styles.filterButton} onPress={onOpenFilters}>
-                    <Text style={styles.filterButtonText}>Filters</Text>
-                </TouchableOpacity>
-            </View>
+            <SwiperHeader
+                canUndo={canUndo}
+                fontsLoaded={fontsLoaded}
+                onOpenFilters={onOpenFilters}
+                onUndo={undo}
+            />
 
             <View style={styles.swiperWrapper}>
                 <ObservationDeck.Root
@@ -311,6 +313,7 @@ export default function SwiperScreen({ filters, onOpenFilters }) {
                     getKey={(card) => String(card.id)}
                     allowedDirections={['left', 'right', 'up']}
                     visibleCardCount={10}
+                    undoEnabled
                     containerStyle={styles.deckContainer}
                 >
                     <ObservationDeck.Card
@@ -500,23 +503,6 @@ const styles = StyleSheet.create({
     },
     submitButtonDisabled: { backgroundColor: '#a8c878' },
     submitButtonText: { color: '#fff', fontSize: 14, fontWeight: 'bold' },
-    filterButton: {
-        backgroundColor: '#74ac00',
-        paddingHorizontal: 17,
-        paddingVertical: 10,
-        borderRadius: 20
-    },
-    filterButtonText: { color: 'white', fontWeight: 'bold', fontSize: 14 },
-    headerContainer: {
-        position: 'absolute',
-        top: 10,
-        left: 0,
-        right: 0,
-        paddingHorizontal: 20,
-        alignItems: 'flex-end',
-        zIndex: 10,
-        elevation: 10,
-    },
     swiperWrapper: { flex: 1, position: 'relative', /*zIndex: 9*/ },
     swipeHintBar: {
         flexDirection: 'row',
